@@ -309,10 +309,7 @@ function toRow(
  * bottom of the palette. Rows are sorted by the first time their declared combo was
  * seen instead, which survives any re-registration.
  */
-// Deliberately a plain Map: `orderOf` writes to it while `shortcuts.current` is being
-// read, so a SvelteMap would either throw `state_unsafe_mutation` inside a derived or
-// invalidate the very derivation doing the read. Nothing observes this cache — it only
-// keeps the sort stable.
+// Plain Map on purpose: `orderOf` fills it while a $derived reads the rows, where a SvelteMap write would throw.
 // eslint-disable-next-line svelte/prefer-svelte-reactivity
 const rowOrder = new Map<string, number>();
 
