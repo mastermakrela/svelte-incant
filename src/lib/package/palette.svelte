@@ -543,6 +543,12 @@
 		color: var(--incant-colors-muted-foreground, hsl(240 3.8% 46.1%));
 	}
 
+	@media (max-width: 639.98px) {
+		:global(.incant-palette-table) {
+			min-width: 0; /* lets the table scroll sideways instead of widening the dialog */
+		}
+	}
+
 	/* Palette Table Cells */
 	:global(.incant-palette-cell-keys) {
 		font-weight: 500;

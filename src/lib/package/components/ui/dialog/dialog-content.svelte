@@ -47,7 +47,8 @@
 		z-index: var(--incant-z-index-dialog, 50);
 		transform: translate(-50%, -50%);
 		width: calc(100% - 2rem);
-		max-width: fit-content;
+		max-height: calc(100dvh - 2rem);
+		overflow-y: auto;
 		display: grid;
 		gap: var(--incant-spacing-4, 1rem);
 		padding: var(--incant-spacing-6, 1.5rem);
