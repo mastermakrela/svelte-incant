@@ -214,6 +214,12 @@
 		recorder.startRecording();
 	}
 
+	// The recorder listens globally: left running, it would swallow the next key the user
+	// types on the page and bind it.
+	$effect(() => {
+		if (!paletteState.open) recorder.cancelRecording();
+	});
+
 	/** Registration `meta.description` of the shortcut a rejected candidate collides with. */
 	function conflictDescription(current: RecorderRejection | null): string | undefined {
 		return current?.conflicts?.[0]?.registration.options.meta?.description;

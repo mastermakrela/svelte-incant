@@ -228,6 +228,22 @@ describe('rebind recorder', () => {
 			.element(fixtureRow.getByLabelText('Record a new key combination'))
 			.toBeInTheDocument();
 	});
+
+	it('stops recording when the palette closes, so the next key is not swallowed', async () => {
+		await mountPalette();
+		const fixtureRow = await startRecording();
+		await expect.element(fixtureRow.getByText(/Press keys/)).toBeInTheDocument();
+
+		paletteState.open = false;
+		await vi.waitFor(() => expect(document.querySelector('.incant-dialog-content')).toBeNull());
+
+		const event = new KeyboardEvent('keydown', { key: 'x', code: 'KeyX', cancelable: true });
+		document.dispatchEvent(event);
+		window.dispatchEvent(new Event('blur'));
+
+		expect(event.defaultPrevented).toBe(false);
+		expect(isRebound('Control+J')).toBe(false);
+	});
 });
 
 /**
