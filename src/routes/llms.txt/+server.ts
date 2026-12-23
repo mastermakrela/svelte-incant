@@ -25,7 +25,7 @@ Svelte Incant is a modern keyboard shortcut management library designed specific
 
 ## Installation
 \`\`\`bash
-bun add svelte-incant
+bun add svelte-incant bits-ui @tanstack/hotkeys @tanstack/svelte-hotkeys
 \`\`\`
 
 ## Core Components
@@ -196,16 +196,19 @@ The library uses CSS custom properties for theming:
 /* Colors */
 --incant-colors-background: hsl(0 0% 100%);
 --incant-colors-foreground: hsl(240 10% 3.9%);
---incant-colors-primary: hsl(240 5.9% 10%);
---incant-colors-primary-foreground: hsl(0 0% 98%);
---incant-colors-muted: hsl(240 4.8% 95.9%);
---incant-colors-muted-foreground: hsl(240 3.8% 46.1%);
---incant-colors-border: hsl(240 5.9% 90%);
+--incant-colors-primary: oklch(0.205 0 0);
+--incant-colors-primary-foreground: oklch(0.985 0 0);
+--incant-colors-ring: oklch(0.708 0 0);
+--incant-colors-accent: oklch(0.97 0 0);
+--incant-colors-accent-foreground: oklch(0.205 0 0);
+--incant-colors-muted: oklch(0.97 0 0);
+--incant-colors-muted-foreground: oklch(0.556 0 0);
+--incant-colors-border: oklch(0.922 0 0);
 --incant-colors-overlay: hsla(0 0% 0% / 0.8);
 
 /* Keyboard styling */
---incant-kbd-bg: #1e293b;
---incant-kbd-color: #e2e8f0;
+--incant-kbd-bg: #f3f4f6;
+--incant-kbd-color: #6b7280;
 
 /* Spacing */
 --incant-spacing-1: 0.25rem;
@@ -258,6 +261,9 @@ element it is attached to.
 - bits-ui: ^2.0.0
 - @tanstack/hotkeys: ^1.0.0
 - @tanstack/svelte-hotkeys: ^1.0.0
+
+List them in the app's own package.json: Vite only compiles the Svelte libraries it finds there, so
+SSR and prerendering fail with peers that were only installed automatically.
 
 ## Usage Patterns
 

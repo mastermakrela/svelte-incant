@@ -4,14 +4,15 @@ A keyboard shortcut management library for Svelte 5.
 
 ## Installation
 
-Install the package:
+Install the package together with its peer dependencies:
 
 ```bash
-bun add svelte-incant
+bun add svelte-incant bits-ui @tanstack/hotkeys @tanstack/svelte-hotkeys
 ```
 
-Peer dependencies (`svelte`, `bits-ui`, `@tanstack/hotkeys`, `@tanstack/svelte-hotkeys`) will be
-installed automatically.
+Your package manager may add missing peers by itself, but list them in your own `package.json`
+anyway: Vite only compiles the Svelte libraries it finds there, so server-side rendering and
+prerendering fail without it.
 
 Incant uses [TanStack Hotkeys](https://tanstack.com/hotkeys) as its matching engine. Both TanStack
 packages are peer dependencies so that your app and incant share **one** hotkey registry — every
@@ -295,13 +296,16 @@ The package uses CSS custom properties (CSS variables) for styling. You can over
 
 **Colors:**
 
-- `--incant-colors-background`: Main background color
-- `--incant-colors-foreground`: Main text color
+- `--incant-colors-background`: Dialog background
+- `--incant-colors-foreground`: Dialog text
 - `--incant-colors-primary`: Primary button background
 - `--incant-colors-primary-foreground`: Primary button text
-- `--incant-colors-muted`: Muted background
+- `--incant-colors-accent`: Background of a hovered row button
+- `--incant-colors-accent-foreground`: Icon of a hovered row button
+- `--incant-colors-muted`: Background of a hovered row
 - `--incant-colors-muted-foreground`: Muted text
 - `--incant-colors-border`: Border color
+- `--incant-colors-ring`: Focus outline
 - `--incant-colors-overlay`: Dialog overlay
 - `--incant-kbd-bg`: Keyboard key background
 - `--incant-kbd-color`: Keyboard key text
@@ -331,11 +335,19 @@ The package uses CSS custom properties (CSS variables) for styling. You can over
 - `--incant-shadow-xs`: 0 1px 2px 0 rgba(0, 0, 0, 0.05)
 - `--incant-shadow-lg`: 0 10px 15px -3px rgba(0, 0, 0, 0.1)
 
+**Stacking order:**
+
+- `--incant-z-index-trigger`: 40
+- `--incant-z-index-dialog`: 50
+- `--incant-z-index-overlay`: 50 (the hold-to-reveal key badges)
+- `--incant-z-index-chord-display`: 1000
+
 ## Troubleshooting
 
 ### Peer dependency errors
 
-If you see errors about missing peer dependencies, ensure you have the required packages installed:
+If you see errors about missing peer dependencies, or `Unknown file extension ".svelte"` while
+rendering on the server, ensure you have the required packages installed:
 
 ```bash
 # Check if peer dependencies are installed
@@ -347,28 +359,10 @@ bun add bits-ui @tanstack/hotkeys @tanstack/svelte-hotkeys
 
 ### Styles are missing
 
-If components appear unstyled:
+The styles ship with the components, so there is no stylesheet to import. If components appear
+unstyled, check that your bundler processes CSS from `.svelte` files in `node_modules`, and that you
+are not overriding the `--incant-*` variables unintentionally.
 
-1. **Check CSS imports**: Make sure you have a CSS file that includes your styles.
-2. **CSS variables**: The package relies on CSS custom properties. Make sure you're not overriding them unintentionally.
-3. **Build your project**: Sometimes you need to restart your development server for changes to take effect.
+## Upgrading
 
----
-
-## Migration from v0.1.x
-
-**v0.2.0 introduced a major change**: The library no longer requires Tailwind CSS and now uses CSS custom properties for styling. This makes the library more lightweight and framework-agnostic.
-
-### What changed:
-
-- **Removed dependency** on Tailwind CSS and shadcn-svelte
-- **Replaced with** CSS custom properties for all styling
-- **Improved compatibility** with any CSS framework or plain CSS
-
-### If you're upgrading from v0.1.x:
-
-1. **No code changes needed** - your components and shortcuts will work the same
-2. **Optional**: If you want to customize appearance, use the CSS variables shown in the [Customization](#customization) section
-3. **Optional**: Remove any Tailwind-specific configurations that were only needed for this library
-
-The API remains identical, so existing code will continue to work without modification.
+Breaking changes are listed per version in the [changelog](https://github.com/mastermakrela/svelte-incant/blob/main/CHANGELOG.md).

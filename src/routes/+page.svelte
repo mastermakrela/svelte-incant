@@ -12,7 +12,7 @@
 	import * as Tabs from '#lib/components/ui/tabs/index.js';
 	import type { PalettePosition } from '#lib/package/palette.svelte';
 
-	const installCode = `bun add svelte-incant`;
+	const installCode = `bun add svelte-incant bits-ui @tanstack/hotkeys @tanstack/svelte-hotkeys`;
 
 	const layoutCode =
 		`<script>

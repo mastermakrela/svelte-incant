@@ -1,5 +1,28 @@
 # Changelog
 
+## [Unreleased]
+
+- breaking: Require version 1 of `@tanstack/hotkeys` and `@tanstack/svelte-hotkeys` — incant uses APIs that 0.x does not have
+- breaking: TanStack 1.x key names are case-sensitive and have no aliases (`Escape`, not `esc`), and its types reject `Shift` with a symbol: write `{ key: '?', shift: true }` instead of `'Shift+?'`
+- breaking: A chord with `preventDefault` prevents the browser default of every step, not only the last one
+- feat: Reject a recorded combo that another shortcut already uses; set `detectConflicts={false}` on `Palette` to allow it again
+- feat: Add `recordBy` prop to `Palette` (`'auto'` default) to choose whether rebinding records the written combo, the typed character or the physical key
+- feat: Add `conflict` and `unsupported` to the `rebindLabels` texts
+- fix: Ship the types of `openPalette`, `closePalette`, `togglePalette`, `paletteState`, `shortcuts`, `rebind` and `IncantShortcut`, which were missing from the published package
+- fix: Let a `:root` rule of the host app override the `--incant-*` defaults regardless of stylesheet order
+- fix: Stop recording when the palette closes, so the next key press is no longer swallowed and bound
+- fix: Operate the palette by keyboard: Enter no longer closes it, Shift+Tab moves back one control, and focus returns to the row after rebinding
+- fix: Keep the palette inside small viewports by scrolling the dialog and its table
+- fix: Give the palette dialog its own text color, so it stays readable on a dark page
+- fix: Show the hold-to-reveal hint at the current position of an `<input>` that moved
+- fix: Mark the recording state and rejected combos as live regions for screen readers
+- fix: Name the icon-only trigger button for screen readers, and keep the shortcut table out of the dialog description
+- fix: Keep the default texts that a partial `texts` prop leaves out
+- fix: `Focus` clicks its child once instead of also clicking the wrapper
+- fix: Remove the claim that matching keys are highlighted from the default palette text
+- docs: Install the peer dependencies explicitly — server-side rendering fails when they are only installed automatically
+- chore: Publish only the library, without the demo site and test files
+
 ## [0.9.1] - 2026-08-17
 
 - fix: Style the vendored dialog, table, tooltip and kbd components through `.incant-*` classes instead of `data-slot` attributes, so they no longer restyle a host app's own shadcn components
