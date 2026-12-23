@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { userEvent } from 'vitest/browser';
 import Palette from '../palette.svelte';
-import { isEnabled, paletteState, rebind, toggleEnabled } from '../palette.svelte.js';
+import { isEnabled, paletteState, rebind, toggleEnabled } from '../registry.svelte.js';
 import Fixture from './shortcut-fixture.svelte';
 
 /**

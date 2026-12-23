@@ -14,7 +14,7 @@ import {
 	sequenceOptions,
 	shortcuts,
 	toggleEnabled
-} from '../palette.svelte.js';
+} from '../registry.svelte.js';
 import Fixture from './shortcut-fixture.svelte';
 
 /**

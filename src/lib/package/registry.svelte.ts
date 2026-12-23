@@ -1,3 +1,5 @@
+// Not `palette.svelte.ts`: its declarations would land in the same `palette.svelte.d.ts` as those
+// of the `Palette` component, and one would replace the other in the published package.
 import {
 	areHotkeysEqual,
 	getHeldKeyCodesMap,

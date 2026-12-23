@@ -16,7 +16,7 @@ import {
 	isRevealed,
 	isSequencePrefix,
 	isTypingElement
-} from './palette.svelte.js';
+} from './registry.svelte.js';
 
 const voidElements = new Set([
 	'area',

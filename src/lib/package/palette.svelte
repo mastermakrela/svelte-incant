@@ -63,7 +63,7 @@
 		togglePalette,
 		SEQUENCE_TIMEOUT_MS,
 		type IncantShortcut
-	} from './palette.svelte.js';
+	} from './registry.svelte.js';
 	import Shortcut from './shortcut.svelte';
 
 	let {

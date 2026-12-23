@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { HotkeyChord } from '@tanstack/svelte-hotkeys';
 	import Kbds from './components/kbds.svelte';
-	import { effectiveHotkey, isRevealed } from './palette.svelte.js';
+	import { effectiveHotkey, isRevealed } from './registry.svelte.js';
 
 	export type OverlayComponentProps = {
 		/** The declared combo. The badge shows what it currently listens for. */

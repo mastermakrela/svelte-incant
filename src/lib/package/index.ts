@@ -24,4 +24,4 @@ export {
 	shortcuts,
 	togglePalette,
 	type IncantShortcut
-} from './palette.svelte.js';
+} from './registry.svelte.js';

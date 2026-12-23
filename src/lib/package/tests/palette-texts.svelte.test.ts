@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
 import { page } from 'vitest/browser';
 import Palette from '../palette.svelte';
-import { closePalette, openPalette } from '../palette.svelte.js';
+import { closePalette, openPalette } from '../registry.svelte.js';
 
 describe('palette texts', () => {
 	it('keeps the default for every text a partial `texts` prop leaves out', async () => {

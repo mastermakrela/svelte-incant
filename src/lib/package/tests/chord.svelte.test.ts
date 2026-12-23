@@ -7,7 +7,7 @@ import {
 	pendingChords,
 	sequenceOptions,
 	shortcuts
-} from '../palette.svelte.js';
+} from '../registry.svelte.js';
 
 /**
  * Behaviour tests for chords. incant no longer owns a `ChordRegistry`; it registers

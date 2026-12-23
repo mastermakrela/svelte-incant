@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { createHotkey } from '@tanstack/svelte-hotkeys';
 	import { toSequence, type SequenceInput } from './hotkey-utils.js';
-	import { effectiveSequence, sequenceOptions } from './palette.svelte.js';
+	import { effectiveSequence, sequenceOptions } from './registry.svelte.js';
 
 	let {
 		steps,

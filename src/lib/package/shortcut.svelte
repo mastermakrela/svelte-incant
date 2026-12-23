@@ -5,7 +5,7 @@
 		type RegisterableHotkeyChord
 	} from '@tanstack/svelte-hotkeys';
 	import { toHotkeyTokens } from './hotkey-utils.js';
-	import { effectiveHotkey, hotkeyOptions, isSequencePrefix } from './palette.svelte.js';
+	import { effectiveHotkey, hotkeyOptions, isSequencePrefix } from './registry.svelte.js';
 
 	let {
 		keys,
