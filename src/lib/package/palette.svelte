@@ -12,8 +12,7 @@
 		shortcutDescription: 'Open shortcut palette',
 		tooltipContent: 'Press ?',
 		dialogTitle: 'Keyboard Shortcuts',
-		descriptionText:
-			'Press any key to filter shortcuts containing that key. Matching keys will be highlighted in green.',
+		descriptionText: 'Press any key to filter shortcuts containing that key.',
 		tableHeaders: {
 			keys: 'Keys',
 			description: 'Description',
