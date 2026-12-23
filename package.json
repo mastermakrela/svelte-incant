@@ -3,7 +3,8 @@
 	"version": "0.9.1",
 	"license": "MIT",
 	"repository": {
-		"url": "https://github.com/mastermakrela/svelte-incant"
+		"type": "git",
+		"url": "git+https://github.com/mastermakrela/svelte-incant.git"
 	},
 	"bugs": "https://github.com/mastermakrela/svelte-incant/issues",
 	"homepage": "https://svelte-incant.mastermakrela.com/",

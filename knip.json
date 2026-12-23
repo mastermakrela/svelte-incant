@@ -5,19 +5,10 @@
 		"src/routes/**/+{page,server,page.server,error,layout,layout.server}{,@*}.{js,ts,svelte}",
 		"src/lib/components/ui/**/*.ts"
 	],
-	"ignore": [
-		"**/*.test.{ts,js}",
-		"**/*.spec.{ts,js}",
-		"**/__tests__/**",
-		"src/lib/paraglide/**/*",
-		"src/paraglide/**",
-		"src/lib/types/supabase.ts",
-		"postcss.config.js"
-	],
+	"ignore": ["**/*.test.{ts,js}", "**/*.spec.{ts,js}", "**/__tests__/**", "postcss.config.js"],
 	"ignoreDependencies": [],
 	"paths": {
-		"$app/*": ["node_modules/@sveltejs/kit/src/runtime/app/*"],
-		"$messages": ["src/lib/paraglide/messages.js"]
+		"$app/*": ["node_modules/@sveltejs/kit/src/runtime/app/*"]
 	},
 	"ignoreUnresolved": [],
 	"tags": ["-@knipignore"]
