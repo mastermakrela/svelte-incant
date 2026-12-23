@@ -452,8 +452,8 @@
 {/if}
 
 <style>
-	/* CSS Variables Default Values */
-	:root {
+	/* Zero specificity, so a `:root` rule of the host app wins whichever stylesheet loads last. */
+	:global(:where(:root)) {
 		--incant-colors-primary: oklch(0.205 0 0);
 		--incant-colors-primary-foreground: oklch(0.985 0 0);
 		--incant-colors-ring: oklch(0.708 0 0);

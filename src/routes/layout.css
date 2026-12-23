@@ -60,13 +60,8 @@
 /*
  * incant ships light-only defaults for its own tokens, so the shortcut dialog stays
  * white in dark mode. Point them at the palette above.
- *
- * These live on `body`, not `:root`: `palette.svelte` declares the same tokens in its
- * own `:root` block, which is injected after this file and wins the tie at equal
- * specificity. Setting them one level down means inheritance resolves to these values
- * for everything inside `body` without a specificity fight.
  */
-body {
+:root {
 	--incant-colors-background: var(--popover);
 	--incant-colors-foreground: var(--popover-foreground);
 	--incant-colors-primary: var(--primary);
