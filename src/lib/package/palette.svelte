@@ -167,6 +167,9 @@
 	// other rejection reason) leaves the recorder active rather than cancelling it, so the
 	// row keeps listening — the message just needs to be shown alongside it.
 	let rejection = $state<RecorderRejection | null>(null);
+	// The row being recorded, kept until the recorded keys are up again: until then they must
+	// not filter the table, and the row's button takes the focus back once it is re-created.
+	let settling = $state.raw<string | null>(null);
 
 	function stopRecording() {
 		recording = null;
@@ -211,6 +214,7 @@
 		// Another row may still be recording; its `onCancel` resets `recording`.
 		recorder.cancelRecording();
 		recording = item;
+		settling = item.declared;
 		recorder.startRecording();
 	}
 
@@ -220,21 +224,39 @@
 		if (!paletteState.open) recorder.cancelRecording();
 	});
 
+	$effect(() => {
+		if (!recording && heldKeyNames().length === 0) settling = null;
+	});
+
 	/** Registration `meta.description` of the shortcut a rejected candidate collides with. */
 	function conflictDescription(current: RecorderRejection | null): string | undefined {
 		return current?.conflicts?.[0]?.registration.options.meta?.description;
 	}
 
+	// Keys that open, close or operate the dialog never filter it: removing the row of the
+	// focused button would drop the focus before the key reaches that button.
+	const OPERATING_KEYS = ['?', '/', 'space', 'enter', 'escape'];
+	const SCROLL_KEYS = ['arrowup', 'arrowdown', 'pageup', 'pagedown', 'home', 'end'];
+
+	let focused_row = $state<string | null>(null);
+
 	const filtered_shortcuts = $derived.by(() => {
+		const all = shortcuts.current;
 		const pressed = heldKeyNames()
 			.map((key) => key.toLowerCase())
-			.filter((key) => !['?', '/', 'space', 'tab'].includes(key));
-		if (pressed.length === 0) return shortcuts.current;
+			.filter((key) => !OPERATING_KEYS.includes(key));
+		if (pressed.length === 0 || pressed.includes('tab') || settling) return all;
 
 		const codes = heldKeyCodes();
-		return shortcuts.current.filter((item) =>
-			item.steps.some((step) => isStepHeld(step, pressed, codes))
+		const matching = all.filter(
+			(item) =>
+				item.steps.some((step) => isStepHeld(step, pressed, codes)) ||
+				// Shift may be the start of Shift+Tab, which has to start from the focused row.
+				(pressed.join() === 'shift' && item.id === focused_row)
 		);
+		// Scroll keys filter only when a shortcut uses them; otherwise they scroll the dialog.
+		if (matching.length === 0 && pressed.every((key) => SCROLL_KEYS.includes(key))) return all;
+		return matching;
 	});
 
 	// The manager drops a chord from `pendingChords()` once it completes or times out; the
@@ -329,7 +351,10 @@
 				</Table.Header>
 				<Table.Body>
 					{#each filtered_shortcuts as item (item.id)}
-						<Table.Row>
+						<Table.Row
+							onfocusin={() => (focused_row = item.id)}
+							onfocusout={() => (focused_row = null)}
+						>
 							<Table.Cell class="incant-palette-cell-keys">
 								<Kbds keys={item.steps} isChord={item.isChord} />
 							</Table.Cell>
@@ -354,7 +379,7 @@
 							{#if showRebinding}
 								<Table.Cell class="incant-palette-cell-actions">
 									{#if recording?.declared === item.declared}
-										<span class="incant-palette-recording">
+										<span class="incant-palette-recording" role="status">
 											{#if item.isChord}
 												<Kbds keys={recorder.steps} isChord={true} />
 												{t.rebindLabels.recordingChord}
@@ -363,7 +388,7 @@
 											{/if}
 										</span>
 										{#if rejection}
-											<span class="incant-palette-rebind-conflict">
+											<span class="incant-palette-rebind-conflict" role="alert">
 												{#if rejection.reason === 'conflict'}
 													{t.rebindLabels.conflict}
 													{#if conflictDescription(rejection)}
@@ -381,6 +406,9 @@
 											onclick={() => startRecording(item)}
 											aria-label={t.rebindLabels.start}
 											tabindex="0"
+											{@attach (button) => {
+												if (settling === item.declared) button.focus();
+											}}
 										>
 											<Pencil class="incant-palette-toggle-icon" />
 										</button>

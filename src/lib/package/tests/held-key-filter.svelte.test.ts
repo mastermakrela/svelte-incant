@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import { userEvent } from 'vitest/browser';
 import Palette from '../palette.svelte';
-import { paletteState } from '../palette.svelte.js';
+import { isEnabled, paletteState, rebind, toggleEnabled } from '../palette.svelte.js';
 import Fixture from './shortcut-fixture.svelte';
 
 /**
@@ -61,5 +62,63 @@ describe('held-key filtering', () => {
 			.not.toBeInTheDocument();
 
 		window.dispatchEvent(new Event('blur'));
+	});
+});
+
+/** Real key presses, because what is under test is the browser's default action for the key. */
+describe('operating the palette by keyboard', () => {
+	afterEach(() => {
+		rebind('Control+J', []);
+		if (!isEnabled('Control+J')) toggleEnabled('Control+J');
+	});
+
+	async function openWithRows() {
+		const palette = await render(Palette, { showToggles: true, showRebinding: true });
+		render(Fixture, { keys: 'Control+I', description: 'First' });
+		render(Fixture, { keys: 'Control+J', description: 'Second' });
+		paletteState.open = true;
+		const row = (name: string) => palette.getByRole('row', { name, exact: false });
+		await expect.element(row('Second')).toBeInTheDocument();
+		return row;
+	}
+
+	it('toggles the focused row with Enter', async () => {
+		const row = await openWithRows();
+		(row('Second').getByLabelText('Disable shortcut').element() as HTMLElement).focus();
+
+		await userEvent.keyboard('{Enter}');
+
+		expect(isEnabled('Control+J')).toBe(false);
+		expect(paletteState.open).toBe(true);
+		await expect.element(row('Second').getByLabelText('Enable shortcut')).toHaveFocus();
+	});
+
+	it('moves back one control with Shift+Tab', async () => {
+		const row = await openWithRows();
+		(row('Second').getByLabelText('Disable shortcut').element() as HTMLElement).focus();
+
+		await userEvent.keyboard('{Shift>}{Tab}{/Shift}');
+
+		await expect.element(row('First').getByLabelText('Record a new key combination')).toHaveFocus();
+	});
+
+	it('keeps the rows while a scroll key that no shortcut uses is held', async () => {
+		const row = await openWithRows();
+		await userEvent.keyboard('{ArrowDown>}');
+		await expect.element(row('Second')).toBeInTheDocument();
+		await userEvent.keyboard('{/ArrowDown}');
+	});
+
+	it('returns the focus to the row after recording, and keeps the row while recording', async () => {
+		const row = await openWithRows();
+		const record = row('Second').getByLabelText('Record a new key combination');
+		(record.element() as HTMLElement).focus();
+
+		await userEvent.keyboard('{Enter}');
+		await userEvent.keyboard('{Alt>}');
+		await expect.element(row('Second').getByRole('status')).toBeInTheDocument();
+		await userEvent.keyboard('p{/Alt}');
+
+		await expect.element(record).toHaveFocus();
 	});
 });
