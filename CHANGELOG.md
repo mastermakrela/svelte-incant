@@ -22,6 +22,7 @@
 - fix: Remove the claim that matching keys are highlighted from the default palette text
 - docs: Install the peer dependencies explicitly — server-side rendering fails when they are only installed automatically
 - chore: Publish only the library, without the demo site and test files
+- chore: Add the MIT LICENSE file
 
 ## [0.9.1] - 2026-08-17
 
