@@ -6,12 +6,16 @@
 		keys,
 		text = 'Bookmark',
 		kind = 'button',
-		description = 'Fixture'
+		description = 'Fixture',
+		click,
+		onclick
 	}: {
 		keys?: RegisterableHotkeyChord;
 		text?: string;
 		kind?: 'button' | 'input';
 		description?: string;
+		click?: boolean;
+		onclick?: () => void;
 	} = $props();
 </script>
 
@@ -19,5 +23,5 @@
 	<label for="incant-fixture">{text}</label>
 	<input id="incant-fixture" {@attach shortcut({ keys, description })} />
 {:else}
-	<button {@attach shortcut({ keys, description })}>{text}</button>
+	<button {onclick} {@attach shortcut({ keys, description, click })}>{text}</button>
 {/if}

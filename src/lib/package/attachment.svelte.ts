@@ -84,18 +84,21 @@ function deriveHotkey(element: HTMLElement): HotkeyChord | null {
 	return null;
 }
 
+/** A void element cannot contain the badge, so its anchor is a sibling laid over it. */
+function coverElement(anchor: HTMLElement, element: HTMLElement): void {
+	anchor.style.left = `${element.offsetLeft}px`;
+	anchor.style.top = `${element.offsetTop}px`;
+	anchor.style.width = `${element.offsetWidth}px`;
+	anchor.style.height = `${element.offsetHeight}px`;
+}
+
 /** Absolutely positioned host for the hold-to-reveal badge. */
 function createAnchor(element: HTMLElement, isVoidElement: boolean): HTMLDivElement {
 	const anchor = document.createElement('div');
 	anchor.style.pointerEvents = 'none';
 	anchor.style.position = 'absolute';
 
-	if (isVoidElement) {
-		anchor.style.left = `${element.offsetLeft}px`;
-		anchor.style.top = `${element.offsetTop}px`;
-		anchor.style.width = `${element.offsetWidth}px`;
-		anchor.style.height = `${element.offsetHeight}px`;
-	} else {
+	if (!isVoidElement) {
 		if (window.getComputedStyle(element).position === 'static') {
 			element.style.position = 'relative';
 		}
@@ -159,7 +162,10 @@ export function shortcut(config: ShortcutConfig = {}): Attachment<HTMLElement> {
 		host.appendChild(anchor);
 
 		$effect(() => {
-			element.classList.toggle('incant-revealed', isRevealed(declared));
+			const revealed = isRevealed(declared);
+			// Measured on every reveal: the element may have moved since it was mounted.
+			if (revealed && isVoidElement) coverElement(anchor, element);
+			element.classList.toggle('incant-revealed', revealed);
 		});
 
 		return () => {
