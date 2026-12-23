@@ -1,9 +1,8 @@
 import {
 	getHotkeyManager,
 	normalizeHotkey,
-	normalizeRegisterableHotkey,
-	type Hotkey,
-	type RegisterableHotkey
+	type HotkeyChord,
+	type RegisterableHotkeyChord
 } from '@tanstack/svelte-hotkeys';
 import { mount, unmount, untrack } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
@@ -41,7 +40,7 @@ export type ShortcutConfig = {
 	 * A checked hotkey string (`'Mod+Shift+S'`) or a `RawHotkey` object built at runtime.
 	 * Omit it to derive the key from the element's own text — see {@link deriveHotkey}.
 	 */
-	keys?: RegisterableHotkey;
+	keys?: RegisterableHotkeyChord;
 	description?: string;
 	action?: (keys: string[]) => void;
 	/** Click the element when the shortcut fires, on top of focusing it. Defaults to `true`. */
@@ -70,7 +69,7 @@ function labelText(element: HTMLElement): string {
  * the modifier is on by default; set `deriveModifier={null}` on `<Palette />` for bare keys.
  * Collisions are left to TanStack's `conflictBehavior`, which warns about them.
  */
-function deriveHotkey(element: HTMLElement): Hotkey | null {
+function deriveHotkey(element: HTMLElement): HotkeyChord | null {
 	const char = labelText(element).match(/[a-z0-9]/i)?.[0];
 	if (char) {
 		const modifier = incantConfig.deriveModifier;
@@ -117,7 +116,7 @@ export function shortcut(config: ShortcutConfig = {}): Attachment<HTMLElement> {
 	return (element) => {
 		// The *declared* combo. Every user preference — enabled, rebound-to — is keyed by
 		// it, so it must not change when the shortcut is rebound.
-		const declared = config.keys ? normalizeRegisterableHotkey(config.keys) : deriveHotkey(element);
+		const declared = config.keys ? normalizeHotkey(config.keys) : deriveHotkey(element);
 		if (!declared) return;
 
 		// NOTE: deliberately NOT `createHotkeyAttachment`. That registers with

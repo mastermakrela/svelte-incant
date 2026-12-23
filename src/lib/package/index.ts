@@ -4,12 +4,14 @@ export { default as Palette } from './palette.svelte';
 export type { PalettePosition } from './palette.svelte';
 export { default as Shortcut } from './shortcut.svelte';
 
+// TanStack 1.x widened `Hotkey` and `RegisterableHotkey` to sequences and per-platform
+// objects, which incant's `keys` does not take. These names keep meaning one combo.
 export type {
 	CanonicalModifier,
-	Hotkey,
+	HotkeyChord as Hotkey,
 	HotkeySequence,
-	RawHotkey,
-	RegisterableHotkey
+	RawHotkeyChord as RawHotkey,
+	RegisterableHotkeyChord as RegisterableHotkey
 } from '@tanstack/svelte-hotkeys';
 export type { SequenceInput, SequenceSpec } from './hotkey-utils.js';
 

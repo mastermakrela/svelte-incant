@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { createHotkeySequence } from '@tanstack/svelte-hotkeys';
+	import { createHotkey } from '@tanstack/svelte-hotkeys';
 	import { toSequence, type SequenceInput } from './hotkey-utils.js';
 	import { effectiveSequence, sequenceOptions } from './palette.svelte.js';
 
@@ -23,7 +23,7 @@
 	const declared = $derived(toSequence(steps));
 	const sequence = $derived(effectiveSequence(declared));
 
-	createHotkeySequence(
+	createHotkey(
 		() => sequence,
 		() => action(),
 		() => sequenceOptions(declared, description, preventDefault, sequence)

@@ -42,8 +42,8 @@
 	"peerDependencies": {
 		"svelte": "^5.42.0",
 		"bits-ui": "^2.0.0",
-		"@tanstack/hotkeys": "0.9.0",
-		"@tanstack/svelte-hotkeys": "^0.11.0"
+		"@tanstack/hotkeys": "^1.0.0",
+		"@tanstack/svelte-hotkeys": "^1.0.0"
 	},
 	"dependencies": {
 		"@lucide/svelte": "^1.94.0"
@@ -59,7 +59,7 @@
 		"@sveltejs/package": "^3.0.3",
 		"@sveltejs/vite-plugin-svelte": "^7.4.0",
 		"@tailwindcss/vite": "^4.3.5",
-		"@tanstack/svelte-hotkeys": "^0.11.0",
+		"@tanstack/svelte-hotkeys": "^1.0.0",
 		"@types/node": "^26.6.12",
 		"@vitest/browser-playwright": "^5.1.2",
 		"bits-ui": "^2.24.3",

@@ -1,26 +1,25 @@
-import { getSequenceManager, type SequenceRegistrationHandle } from '@tanstack/svelte-hotkeys';
+import { getHotkeyManager, type HotkeyRegistrationHandle } from '@tanstack/svelte-hotkeys';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { parseSequence } from '../hotkey-utils.js';
+import { toSequence } from '../hotkey-utils.js';
 import {
 	SEQUENCE_TIMEOUT_MS,
-	effectiveSequenceMatchedSteps,
-	incantSequences,
 	isSequencePrefix,
-	needsSequenceProgressClock,
-	sequenceOptions
+	pendingChords,
+	sequenceOptions,
+	shortcuts
 } from '../palette.svelte.js';
 
 /**
  * Behaviour tests for chords. incant no longer owns a `ChordRegistry`; it registers
- * sequences with TanStack's `SequenceManager` and reads progress back off the
+ * sequences with TanStack's `HotkeyManager` and reads progress back off the
  * registration view, so these drive real keyboard events at `document`.
  */
 
-const handles: SequenceRegistrationHandle[] = [];
+const handles: HotkeyRegistrationHandle[] = [];
 
 function addChord(spec: string, action: () => void, description?: string) {
-	const steps = parseSequence(spec);
-	const handle = getSequenceManager().register(steps, action, sequenceOptions(steps, description));
+	const steps = toSequence(spec);
+	const handle = getHotkeyManager().register(steps, action, sequenceOptions(steps, description));
 	handles.push(handle);
 	return handle;
 }
@@ -30,9 +29,8 @@ function press(key: string, modifiers: Partial<KeyboardEventInit> = {}) {
 }
 
 function progressOf(spec: string): number {
-	const steps = parseSequence(spec).join(' ');
-	const reg = incantSequences().find((r) => r.sequence.join(' ') === steps);
-	return reg ? effectiveSequenceMatchedSteps(reg, Date.now()) : 0;
+	const steps = toSequence(spec).join(' ');
+	return pendingChords().find((reg) => reg.hotkey.join(' ') === steps)?.matchedStepCount ?? 0;
 }
 
 describe('chords', () => {
@@ -41,9 +39,9 @@ describe('chords', () => {
 	});
 
 	afterEach(() => {
-		// NOTE: deliberately no `SequenceManager.resetInstance()`. The adapter's
-		// `getHotkeyRegistrations()` captures the manager singletons when it is
-		// constructed (at module load), so resetting them leaves incant reading a
+		// NOTE: deliberately no `HotkeyManager.resetInstance()`. The adapter's
+		// `getHotkeyRegistrations()` captures the manager singleton when it is
+		// constructed (at module load), so resetting it leaves incant reading a
 		// manager nobody registers with any more.
 		for (const handle of handles) handle.unregister();
 		handles.length = 0;
@@ -53,10 +51,9 @@ describe('chords', () => {
 	it('registers with incant metadata so the palette can list it', () => {
 		addChord('Control+K B', vi.fn(), 'Open bookmarks');
 
-		const [reg] = incantSequences();
-		expect(reg?.sequence).toStrictEqual(['Control+K', 'B']);
-		expect(reg?.options.meta?.description).toBe('Open bookmarks');
-		expect(reg?.options.timeout).toBe(SEQUENCE_TIMEOUT_MS);
+		expect(shortcuts.current).toMatchObject([
+			{ steps: toSequence('Control+K B'), isChord: true, description: 'Open bookmarks' }
+		]);
 	});
 
 	it('runs the action when the full sequence is pressed', () => {
@@ -75,12 +72,9 @@ describe('chords', () => {
 
 		press('k', { ctrlKey: true });
 		expect(progressOf('Control+K B')).toBe(1);
-		expect(needsSequenceProgressClock(incantSequences(), Date.now())).toBe(true);
 
-		// Nothing fires on timeout — expiry is evaluated against the clock.
 		vi.advanceTimersByTime(SEQUENCE_TIMEOUT_MS + 1);
 		expect(progressOf('Control+K B')).toBe(0);
-		expect(needsSequenceProgressClock(incantSequences(), Date.now())).toBe(false);
 	});
 
 	it('does not run the action once the timeout has elapsed', () => {
@@ -131,7 +125,7 @@ describe('chords', () => {
 		press('b');
 
 		expect(action).not.toHaveBeenCalled();
-		expect(incantSequences()).toHaveLength(1); // stays listed in the palette
+		expect(shortcuts.current).toHaveLength(1); // stays listed in the palette
 	});
 
 	it('tracks progress for every chord sharing a first step', () => {

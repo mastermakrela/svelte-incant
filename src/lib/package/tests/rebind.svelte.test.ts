@@ -22,6 +22,17 @@ import Fixture from './shortcut-fixture.svelte';
  * *declared* combo, which is what makes them outlive a re-registration.
  */
 
+/**
+ * Releases the key again: a `keydown` with no `keyup` leaks into `heldKeyNames()` across
+ * tests, and the palette then filters the row under test out of the table. (A window `blur`
+ * would clear it too, but it also cancels a running recording.)
+ */
+function press(key: string, code: string, modifiers: Partial<KeyboardEventInit> = {}) {
+	for (const type of ['keydown', 'keyup']) {
+		document.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true, ...modifiers }));
+	}
+}
+
 function row(declared: string) {
 	return shortcuts.current.find((item) => item.declared === declared);
 }
@@ -148,11 +159,8 @@ describe('keys derived from element text', () => {
 });
 
 /**
- * `createHotkeyRecorder` / `createHotkeySequenceRecorder` themselves — exercised through
- * the rendered `Palette`, unlike the suite above which only drives the storage layer
- * (`rebind()`/`effectiveHotkey()`) directly. Covers the two 0.9.0 breaking changes:
- * `recordBy` defaulting to physical codes (incant defaults `Palette` to `'key'` to keep
- * today's behaviour) and clearing calling only `onClear`, not `onRecord` with an empty value.
+ * `createHotkeyRecorder` itself — exercised through the rendered `Palette`, unlike the suite
+ * above which only drives the storage layer (`rebind()`/`effectiveHotkey()`) directly.
  *
  * `Palette` and `Fixture` are (re)rendered fresh in each test (`vitest-browser-svelte`
  * registers its own `afterEach(cleanup)`, so components mounted in `beforeAll` are gone by
@@ -162,25 +170,11 @@ describe('keys derived from element text', () => {
  * recording (rather than `Control`) because `Control` without `Meta` collapses to the
  * platform-adaptive `Mod` token on non-mac platforms, which would make the recorded
  * string test-runner-dependent.
- *
- * `press()` dispatches a `blur` after every keydown to reset TanStack's key-state tracker
- * (it clears held keys on `window` blur — see `key-state-tracker.js`). Without it, a
- * `keydown` with no matching `keyup` leaks into `heldKeyNames()` across tests: the next
- * test's `filtered_shortcuts` (hold-to-reveal filtering in palette.svelte) then filters the
- * `Control+J` row out of the table entirely, because a still-"held" `Shift`/`S` from the
- * previous test doesn't match its tokens.
  */
 describe('rebind recorder', () => {
-	function press(key: string, code: string, modifiers: Partial<KeyboardEventInit> = {}) {
-		document.dispatchEvent(
-			new KeyboardEvent('keydown', { key, code, bubbles: true, ...modifiers })
-		);
-		window.dispatchEvent(new Event('blur'));
-	}
-
 	let palette: Awaited<ReturnType<typeof render<typeof Palette>>>;
 
-	async function mountPalette(recordBy?: 'key' | 'code') {
+	async function mountPalette(recordBy?: 'auto' | 'key' | 'code') {
 		palette = await render(Palette, { showRebinding: true, ...(recordBy && { recordBy }) });
 		render(Fixture, { keys: 'Control+J' });
 		paletteState.open = true;
@@ -252,13 +246,6 @@ describe('rebind conflict detection', () => {
 		return palette;
 	}
 
-	function press(key: string, code: string, modifiers: Partial<KeyboardEventInit> = {}) {
-		document.dispatchEvent(
-			new KeyboardEvent('keydown', { key, code, bubbles: true, ...modifiers })
-		);
-		window.dispatchEvent(new Event('blur'));
-	}
-
 	afterEach(() => {
 		rebind('Control+J', []);
 		rebind('Shift+M', []);
@@ -310,7 +297,7 @@ describe('rebind conflict detection', () => {
 		expect(effectiveHotkey('Control+J')).toBe('Shift+P');
 	});
 
-	it('allows the conflict when detectConflicts is disabled, matching pre-0.9.0 behaviour', async () => {
+	it('allows the conflict when detectConflicts is disabled', async () => {
 		const palette = await render(Palette, { showRebinding: true, detectConflicts: false });
 		render(Fixture, { keys: 'Control+J', description: 'Fixture' });
 		render(Fixture, { keys: 'Shift+M', description: 'Other fixture' });

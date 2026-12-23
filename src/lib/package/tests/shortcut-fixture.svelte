@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { RegisterableHotkey } from '@tanstack/svelte-hotkeys';
+	import type { RegisterableHotkeyChord } from '@tanstack/svelte-hotkeys';
 	import { shortcut } from '../attachment.svelte.js';
 
 	let {
@@ -8,7 +8,7 @@
 		kind = 'button',
 		description = 'Fixture'
 	}: {
-		keys?: RegisterableHotkey;
+		keys?: RegisterableHotkeyChord;
 		text?: string;
 		kind?: 'button' | 'input';
 		description?: string;

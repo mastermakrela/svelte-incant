@@ -50,8 +50,9 @@ Props:
 - deriveModifier: 'Control' (default) | 'Alt' | 'Shift' | 'Meta' | null - Modifier prefixed to keys derived from element text when shortcut() is called with no keys; null derives bare keys
 - sequenceTimeout: number, ms (default: 1500) - App-wide default for how long a chord waits for its next step
 - preventDefault: boolean (default: false) - App-wide default for every shortcut and chord; per-shortcut props still win
-- recordBy: 'key' (default) | 'code' - What the rebind recorder captures: 'key' records the logical character, 'code' records the physical key (layout-independent). Only relevant with showRebinding
-- detectConflicts: boolean (default: true) - Reject a recorded combo already registered elsewhere in the live registry (including a sequence-prefix conflict) instead of letting both fire; the row stays in recording mode and shows which shortcut it collides with. Set false to allow it, the previous behaviour. Only relevant with showRebinding
+- recordBy: 'auto' (default) | 'key' | 'code' - What the rebind recorder captures: 'auto' writes the combo as you would by hand (Alt+S), 'key' records the character the press produced (Alt+ß for Option+S on macOS), 'code' records the physical key (layout-independent). Only relevant with showRebinding
+- detectConflicts: boolean (default: true) - Reject a recorded combo already registered elsewhere in the live registry (including a sequence-prefix conflict) instead of letting both fire; the row stays in recording mode and shows which shortcut it collides with. Set false to allow it, as incant did up to 0.9.1. Only relevant with showRebinding
+- texts: object - Overrides any subset of the palette's labels
 
 sequenceTimeout and preventDefault are honoured by the Shortcut and Chord components and by the
 shortcut() attachment alike.
@@ -142,6 +143,8 @@ Usage:
 - \`keys\` on \`Shortcut\`, \`Focus\` and \`shortcut()\` is typed as \`RegisterableHotkey\`
   (\`Hotkey | RawHotkey\`): valid combinations autocomplete and \`keys="Comtrol+S"\` is a type error
 - Use \`Mod\` for the platform-adaptive modifier (Command on macOS, Control elsewhere)
+- Key names are case-sensitive (\`Escape\`, \`ArrowUp\`); a symbol typed with Shift is written as an
+  object: \`{ key: '?', shift: true }\`
 - For hotkeys only known at runtime (user settings, config), pass a \`RawHotkey\` object instead of a
   string — no cast needed:
   \`\`\`svelte
@@ -253,8 +256,8 @@ element it is attached to.
 ### Peer Dependencies
 - svelte: ^5.42.0
 - bits-ui: ^2.0.0
-- @tanstack/hotkeys: 0.8.0
-- @tanstack/svelte-hotkeys: ^0.10.0
+- @tanstack/hotkeys: ^1.0.0
+- @tanstack/svelte-hotkeys: ^1.0.0
 
 ## Usage Patterns
 

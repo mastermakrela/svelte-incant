@@ -19,6 +19,9 @@ manager is a module-level singleton, so a duplicate install would split registra
 Shortcuts you register directly with TanStack Hotkeys live in that same registry (so conflict
 warnings cover both), but the palette lists only the shortcuts registered through incant.
 
+Both packages have to be on version 1. TanStack Hotkeys 0.x has a different API and does not work
+with this version of incant.
+
 Requires Svelte `^5.42.0` (the TanStack Svelte adapter uses `createContext`).
 
 The package uses CSS custom properties (CSS variables) for styling, which work with any CSS framework or plain CSS.
@@ -59,8 +62,8 @@ The `action` callback receives the matched key combo (`string[]`), which is help
 
 ### Hotkey syntax
 
-Hotkeys use TanStack's plus notation (`Control+Shift+K`), and `keys` is typed as TanStack's
-`RegisterableHotkey`, so your editor autocompletes every valid combination and a typo is a
+Hotkeys use TanStack's plus notation (`Control+Shift+K`), and `keys` takes a checked hotkey string
+(or an object, see below), so your editor autocompletes every valid combination and a typo is a
 **compile error** rather than a shortcut that silently never fires:
 
 ```svelte
@@ -68,7 +71,9 @@ Hotkeys use TanStack's plus notation (`Control+Shift+K`), and `keys` is typed as
 <!-- <Shortcut keys="Comtrol+S" … />  ← Type error -->
 ```
 
-Use `Mod` for the platform-adaptive modifier (Command on macOS, Control elsewhere).
+Use `Mod` for the platform-adaptive modifier (Command on macOS, Control elsewhere). Key names are
+case-sensitive (`Escape`, `ArrowUp`), and a symbol typed with Shift is written as an object:
+`{ key: '?', shift: true }`.
 
 If a hotkey is only known at runtime — read from user settings, a config file, a server response —
 the string type can't check it. Pass a `RawHotkey` object instead; it is TanStack's escape hatch
@@ -164,8 +169,9 @@ The `Palette` component accepts several props for customization:
 - `deriveModifier`: `'Control'` (default), `'Alt'`, `'Shift'`, `'Meta'` or `null`. Modifier prefixed to keys derived from element text when `shortcut()` is called with no `keys`. `null` derives bare keys.
 - `sequenceTimeout`: Number, milliseconds (default `1500`). App-wide default for how long a chord waits for its next step.
 - `preventDefault`: Boolean (default `false`). App-wide default for every shortcut and chord. Individual `Shortcut` / `Chord` / `shortcut()` props still win.
-- `recordBy`: `'key'` (default) or `'code'`. What the rebind recorder captures — `'key'` records the logical character (`S`), `'code'` records the physical key (`[KeyS]`, layout-independent). Only relevant with `showRebinding`.
-- `detectConflicts`: Boolean (default `true`). Reject a recorded combo that's already registered elsewhere in the live registry (including a sequence-prefix conflict) instead of letting both fire — the row stays in recording mode and shows a message. Set `false` to allow it, the previous behaviour. Only relevant with `showRebinding`.
+- `recordBy`: `'auto'` (default), `'key'` or `'code'`. What the rebind recorder captures — `'auto'` writes the combo as you would by hand (`Alt+S`), `'key'` records the character the press produced (`Alt+ß` for Option+S on macOS), `'code'` records the physical key (`Alt+[KeyS]`, layout-independent). Only relevant with `showRebinding`.
+- `detectConflicts`: Boolean (default `true`). Reject a recorded combo that's already registered elsewhere in the live registry (including a sequence-prefix conflict) instead of letting both fire — the row stays in recording mode and shows a message. Set `false` to allow it, as incant did up to 0.9.1. Only relevant with `showRebinding`.
+- `texts`: Object overriding any subset of the palette's labels, e.g. `{ dialogTitle: 'Tastenkürzel' }`.
 
 `sequenceTimeout` and `preventDefault` are read by the `Shortcut` and `Chord` components **and** by
 the `shortcut()` attachment, so all three behave identically.

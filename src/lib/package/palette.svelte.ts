@@ -1,20 +1,18 @@
 import {
-	DEFAULT_SEQUENCE_TIMEOUT,
-	formatHotkeySequence,
+	areHotkeysEqual,
 	getHeldKeyCodesMap,
 	getHeldKeys,
 	getHotkeyRegistrations,
-	getSequenceManager,
-	normalizeHotkey,
 	parseHotkey,
 	type CanonicalModifier,
-	type Hotkey,
-	type HotkeyOptions,
+	type HotkeyChord,
+	type HotkeyChordOptions,
 	type HotkeySequence,
-	type SequenceOptions,
-	type SequenceRegistrationView
+	type HotkeySequenceOptions,
+	type HotkeySequenceRegistrationView
 } from '@tanstack/svelte-hotkeys';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+import { toSequence } from './hotkey-utils.js';
 
 /** How long a chord waits for its next step. TanStack's own default is 1000ms. */
 export const SEQUENCE_TIMEOUT_MS = 1500;
@@ -24,7 +22,7 @@ export const SEQUENCE_TIMEOUT_MS = 1500;
  * else reads — components and the `shortcut()` attachment alike.
  *
  * NOTE: deliberately *not* TanStack's `HotkeysProvider`. Provider defaults are only merged
- * in by `createHotkey`/`createHotkeySequence`; incant's attachment must call
+ * in by `createHotkey`; incant's attachment must call
  * `getHotkeyManager().register()` directly to stay global, and would silently ignore them.
  */
 export const incantConfig = $state<{
@@ -76,17 +74,11 @@ const overrides = new SvelteMap<string, HotkeySequence>();
 
 /**
  * Overrides are keyed by the *normalized* declared combo — the shape
- * `normalizeRegisterableHotkey` gives the components — so a raw string from app code
+ * `normalizeHotkey` gives the components — so a raw string from app code
  * (`'Control+L'`, which normalizes to `'Mod+L'` on Windows/Linux) still finds its row.
  */
 function normalizeDeclared(declared: string): string {
-	return formatHotkeySequence(
-		declared
-			.trim()
-			.split(/\s+/)
-			.filter(Boolean)
-			.map((step) => normalizeHotkey(step))
-	);
+	return sequenceKey(toSequence(declared));
 }
 
 /**
@@ -96,11 +88,7 @@ function normalizeDeclared(declared: string): string {
 export function rebind(declared: string, steps: HotkeySequence): void {
 	const key = normalizeDeclared(declared);
 	if (steps.length === 0) overrides.delete(key);
-	else
-		overrides.set(
-			key,
-			steps.map((step) => normalizeHotkey(step))
-		);
+	else overrides.set(key, toSequence(steps));
 }
 
 export function isRebound(declared: string): boolean {
@@ -108,7 +96,7 @@ export function isRebound(declared: string): boolean {
 }
 
 /** The combo a plain shortcut should actually register, override applied. */
-export function effectiveHotkey(declared: Hotkey): Hotkey {
+export function effectiveHotkey(declared: HotkeyChord): HotkeyChord {
 	return overrides.get(declared)?.[0] ?? declared;
 }
 
@@ -151,17 +139,14 @@ export function isTypingElement(element: EventTarget | null): boolean {
 }
 
 /**
- * Whether a combo may fire while the user is typing in an input. TanStack's own
- * default exempts only Ctrl/Meta combos and Escape; incant additionally exempts
- * `Alt+key`, so Alt-derived shortcuts keep working inside inputs. Shift-only and
- * unmodified combos ARE typing (a capital letter is `Shift+key`), so the manager
- * ignores them before it applies `preventDefault` — a callback-side guard could not
- * stop the event's default action.
+ * TanStack's `'auto'` lets combos that type nothing (Ctrl/Meta, Escape, function keys)
+ * fire inside inputs and skips the rest; incant additionally exempts `Alt+key`, so
+ * Alt-derived shortcuts keep working there. Shift-only and unmodified combos ARE typing
+ * (a capital letter is `Shift+key`), so the manager ignores them before it applies
+ * `preventDefault` — a callback-side guard could not stop the event's default action.
  */
-function firesWhileTyping(hotkey: Hotkey | undefined): boolean {
-	if (!hotkey) return false;
-	const parsed = parseHotkey(hotkey);
-	return parsed.ctrl || parsed.meta || parsed.alt || parsed.key === 'Escape';
+function ignoreInputsFor(hotkey: HotkeyChord | undefined): false | 'auto' {
+	return hotkey && parseHotkey(hotkey).alt ? false : 'auto';
 }
 
 /**
@@ -186,23 +171,23 @@ export function dynamicHotkeyOptions(
  * computed from it, since that is what the user presses.
  */
 export function hotkeyOptions(
-	declared: Hotkey,
+	declared: HotkeyChord,
 	description?: string,
 	preventDefault?: boolean,
-	effective: Hotkey = declared
-): Omit<HotkeyOptions, 'target'> {
+	effective: HotkeyChord = declared
+): Omit<HotkeyChordOptions, 'target'> {
 	return {
 		...dynamicHotkeyOptions(declared, preventDefault),
 		eventType: 'keydown',
-		ignoreInputs: !firesWhileTyping(effective),
+		ignoreInputs: ignoreInputsFor(effective),
 		requireReset: true,
 		stopPropagation: false,
 		meta: { incant: true, description, declared }
 	};
 }
 
-export function sequenceKey(steps: Hotkey[]): string {
-	return formatHotkeySequence(steps);
+export function sequenceKey(steps: HotkeySequence): string {
+	return steps.join(' ');
 }
 
 export function sequenceOptions(
@@ -210,10 +195,10 @@ export function sequenceOptions(
 	description?: string,
 	preventDefault?: boolean,
 	effective: HotkeySequence = declared
-): Omit<SequenceOptions, 'target'> {
+): Omit<HotkeySequenceOptions, 'target'> {
 	return {
 		...dynamicHotkeyOptions(sequenceKey(declared), preventDefault),
-		ignoreInputs: !firesWhileTyping(effective[0]),
+		ignoreInputs: ignoreInputsFor(effective[0]),
 		stopPropagation: false,
 		timeout: incantConfig.sequenceTimeout,
 		meta: { incant: true, description, declared: sequenceKey(declared) }
@@ -225,15 +210,18 @@ export function sequenceOptions(
  * the chord takes priority. Read imperatively from the callback, so it always sees the
  * current registrations.
  */
-export function isSequencePrefix(hotkey: Hotkey): boolean {
-	for (const reg of getSequenceManager().registrations.state.values()) {
-		if (reg.options.enabled !== false && reg.sequence[0] === hotkey) return true;
-	}
-	return false;
+export function isSequencePrefix(hotkey: HotkeyChord): boolean {
+	return registrations.hotkeys.some(
+		(reg) =>
+			reg.kind === 'sequence' &&
+			reg.status === 'active' &&
+			reg.hotkey[0] !== undefined &&
+			areHotkeysEqual(reg.hotkey[0], hotkey)
+	);
 }
 
 // ---------------------------------------------------------------------------
-// Reactive views over the managers
+// Reactive views over the manager
 // ---------------------------------------------------------------------------
 
 const registrations = getHotkeyRegistrations();
@@ -247,7 +235,7 @@ export function isRevealModifierHeld(): boolean {
 }
 
 /** Whether a shortcut's outline + badge should currently be shown. */
-export function isRevealed(declared: Hotkey): boolean {
+export function isRevealed(declared: HotkeyChord): boolean {
 	return isEnabled(declared) && isRevealModifierHeld();
 }
 
@@ -272,7 +260,8 @@ export type IncantShortcut = {
 	/** The combo as written in the markup. Enable/disable and rebind are keyed by it. */
 	declared: string;
 	/** What it currently listens for: one entry for a plain shortcut, one per chord step. */
-	steps: Hotkey[];
+	steps: HotkeyChord[];
+	/** Whether the markup declares more than one step. Stays the same across a rebind. */
 	isChord: boolean;
 	description?: string;
 	enabled: boolean;
@@ -286,15 +275,14 @@ export type IncantShortcut = {
 function toRow(
 	id: string,
 	declared: string,
-	steps: Hotkey[],
-	isChord: boolean,
+	steps: HotkeyChord[],
 	description?: string
 ): IncantShortcut {
 	return {
 		id,
 		declared,
 		steps,
-		isChord,
+		isChord: declared.includes(' '),
 		description,
 		enabled: isEnabled(declared),
 		toggle: () => toggleEnabled(declared),
@@ -328,31 +316,25 @@ function listIncantShortcuts(): IncantShortcut[] {
 	for (const reg of registrations.hotkeys) {
 		const meta = reg.options.meta;
 		if (!meta?.incant) continue;
-		rows.push(toRow(reg.id, meta.declared ?? reg.hotkey, [reg.hotkey], false, meta.description));
+		const steps = reg.kind === 'chord' ? [reg.hotkey] : [...reg.hotkey];
+		rows.push(toRow(reg.id, meta.declared ?? sequenceKey(steps), steps, meta.description));
 	}
 
-	for (const reg of incantSequences()) {
-		const meta = reg.options.meta;
-		rows.push(
-			toRow(
-				reg.id,
-				meta?.declared ?? sequenceKey(reg.sequence),
-				reg.sequence,
-				true,
-				meta?.description
-			)
-		);
-	}
-
-	return rows.sort((a, b) => orderOf(a.declared) - orderOf(b.declared));
+	return rows.sort(
+		(a, b) => Number(a.isChord) - Number(b.isChord) || orderOf(a.declared) - orderOf(b.declared)
+	);
 }
 
-export function incantSequences(): SequenceRegistrationView[] {
-	return registrations.sequences.filter((reg) => reg.options.meta?.incant);
+/** incant's chords that the user is partway through. The manager resets them on timeout. */
+export function pendingChords(): HotkeySequenceRegistrationView[] {
+	return registrations.hotkeys.filter(
+		(reg): reg is HotkeySequenceRegistrationView =>
+			reg.kind === 'sequence' && !!reg.options.meta?.incant && reg.matchedStepCount > 0
+	);
 }
 
 /**
- * Every shortcut and chord incant knows about, in registration order.
+ * Every shortcut incant knows about, then every chord, each in registration order.
  * Reactive — read `.current` inside an effect, a derived or a template.
  */
 export const shortcuts: { readonly current: IncantShortcut[] } = {
@@ -360,30 +342,6 @@ export const shortcuts: { readonly current: IncantShortcut[] } = {
 		return listIncantShortcuts();
 	}
 };
-
-// ---------------------------------------------------------------------------
-// Chord progress
-//
-// Nothing fires when a partial match times out — expiry is evaluated lazily on the
-// next key — so the UI has to re-evaluate it against a clock of its own.
-// Ported from `@tanstack/hotkeys-devtools`, which does not export these.
-// ---------------------------------------------------------------------------
-
-export function effectiveSequenceMatchedSteps(reg: SequenceRegistrationView, now: number): number {
-	const timeout = reg.options.timeout ?? DEFAULT_SEQUENCE_TIMEOUT;
-	if (
-		reg.matchedStepCount <= 0 ||
-		reg.partialMatchLastKeyTime <= 0 ||
-		now - reg.partialMatchLastKeyTime > timeout
-	) {
-		return 0;
-	}
-	return reg.matchedStepCount;
-}
-
-export function needsSequenceProgressClock(regs: SequenceRegistrationView[], now: number): boolean {
-	return regs.some((reg) => effectiveSequenceMatchedSteps(reg, now) > 0);
-}
 
 // ---------------------------------------------------------------------------
 // Palette visibility

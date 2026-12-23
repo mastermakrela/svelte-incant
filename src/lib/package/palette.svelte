@@ -28,7 +28,8 @@
 			start: 'Record a new key combination',
 			recording: 'Press keys… Esc cancels, ⌫ restores the default',
 			recordingChord: 'Press each step… Enter saves, ⌫ undoes, Esc cancels',
-			conflict: 'Already used by another shortcut — press a different combination'
+			conflict: 'Already used by another shortcut — press a different combination',
+			unsupported: 'This key can’t be used — press a different combination'
 		},
 		emptyState: 'No shortcuts containing'
 	};
@@ -37,10 +38,8 @@
 <script lang="ts">
 	import {
 		createHotkeyRecorder,
-		createHotkeySequenceRecorder,
 		type CanonicalModifier,
 		type HotkeyConflictOptions,
-		type HotkeySequence,
 		type RecorderKeyMode,
 		type RecorderRejection
 	} from '@tanstack/svelte-hotkeys';
@@ -52,18 +51,15 @@
 	import Kbds from './components/kbds.svelte';
 	import * as Dialog from './components/ui/dialog/index.js';
 	import * as Kbd from './components/ui/kbd/index.js';
-	import * as Table from './components/ui/table';
-	import * as Tooltip from './components/ui/tooltip';
+	import * as Table from './components/ui/table/index.js';
+	import * as Tooltip from './components/ui/tooltip/index.js';
 	import { isStepHeld } from './hotkey-utils.js';
 	import {
-		effectiveSequenceMatchedSteps,
 		heldKeyCodes,
 		heldKeyNames,
 		incantConfig,
-		incantSequences,
-		needsSequenceProgressClock,
 		paletteState,
-		rebind,
+		pendingChords,
 		shortcuts,
 		togglePalette,
 		SEQUENCE_TIMEOUT_MS,
@@ -79,7 +75,7 @@
 		deriveModifier = 'Control',
 		sequenceTimeout = SEQUENCE_TIMEOUT_MS,
 		preventDefault = false,
-		recordBy = 'key',
+		recordBy = 'auto',
 		detectConflicts = true,
 		texts = {}
 	}: {
@@ -99,17 +95,16 @@
 		/** App-wide default for `preventDefault` on every shortcut and chord. */
 		preventDefault?: boolean;
 		/**
-		 * What the rebind recorder captures: `'key'` records the logical character (what the
-		 * key produces, e.g. `S`), `'code'` records the physical key (`[KeyS]`, layout-independent).
-		 * Defaults to `'key'` to match every other combo in this library, which is logical.
+		 * What the rebind recorder captures: `'auto'` writes the combo as you would by hand
+		 * (`Alt+S`), `'key'` the character the press produced (`Alt+ß` for macOS Option+S),
+		 * `'code'` the physical key (`Alt+[KeyS]`, layout-independent). Defaults to `'auto'`.
 		 */
 		recordBy?: RecorderKeyMode;
 		/**
 		 * Reject a recorded combo that's already registered elsewhere in the live registry
 		 * (including a sequence-prefix conflict), instead of letting both fire. The row stays
 		 * in recording mode and `texts.rebindLabels.conflict` is shown; the previous binding
-		 * is untouched. Set `false` to restore the pre-0.9.0 behaviour of allowing it (both
-		 * fire, TanStack logs a console warning).
+		 * is untouched. Set `false` to allow it (both fire, TanStack logs a console warning).
 		 */
 		detectConflicts?: boolean;
 		texts?: {
@@ -132,6 +127,7 @@
 				recording?: string;
 				recordingChord?: string;
 				conflict?: string;
+				unsupported?: string;
 			};
 			emptyState?: string;
 		};
@@ -164,23 +160,17 @@
 		incantConfig.preventDefault = preventDefault;
 	});
 
-	// Rebinding. Both recorders call `onDestroy` internally, so they can only be created
-	// at component init — hence one pair for the whole palette, keyed by the declared
-	// combo of whichever row is currently recording.
-	let recording = $state<string | null>(null);
+	// Rebinding. The recorder can only be created at component init — hence one for the whole
+	// palette, pointed at whichever row is currently recording.
+	let recording = $state.raw<IncantShortcut | null>(null);
 	// Rejection is surfaced while `recording` stays truthy: `detectConflicts` (and any
 	// other rejection reason) leaves the recorder active rather than cancelling it, so the
 	// row keeps listening — the message just needs to be shown alongside it.
 	let rejection = $state<RecorderRejection | null>(null);
 
-	function finish(steps: HotkeySequence) {
-		if (recording) rebind(recording, steps);
+	function stopRecording() {
 		recording = null;
 		rejection = null;
-	}
-
-	function onReject(next: RecorderRejection) {
-		rejection = next;
 	}
 
 	// A row must not conflict with *itself* — recording the combo it already listens for
@@ -192,47 +182,36 @@
 		detectConflicts && recording
 			? {
 					includeDisabled: true,
-					exclude: (reg) => reg.options.meta?.declared === recording
+					exclude: (reg) => reg.options.meta?.declared === recording?.declared
 				}
 			: false
 	);
 
-	// Passing a getter (rather than a plain options object) keeps `recordBy` reactive:
+	// Passing a getter (rather than a plain options object) keeps the options reactive:
 	// the adapter re-runs `setOptions` in its own `$effect` whenever the getter's
 	// dependencies change, so the recorder never needs to be recreated for a prop change.
 	const recorder = createHotkeyRecorder(() => ({
 		ignoreInputs: false,
+		maxSteps: recording?.isChord ? Infinity : 1,
 		recordBy,
 		detectConflicts: conflictOptions,
-		onRecord: (hotkey) => finish([hotkey]),
-		onCancel: () => {
-			recording = null;
-			rejection = null;
+		onRecord: (hotkey) => {
+			recording?.rebind(typeof hotkey === 'string' ? [hotkey] : hotkey);
+			stopRecording();
 		},
-		// 0.9.0: clearing a recording (⌫ with nothing captured) calls only `onClear`, not
-		// `onRecord` with an empty value — restoring the declared default now lives here.
-		onClear: () => finish([]),
-		onReject
-	}));
-
-	const sequenceRecorder = createHotkeySequenceRecorder(() => ({
-		ignoreInputs: false,
-		recordBy,
-		detectConflicts: conflictOptions,
-		onRecord: (steps) => finish(steps),
-		onCancel: () => {
-			recording = null;
-			rejection = null;
+		onCancel: stopRecording,
+		onClear: () => {
+			recording?.rebind([]);
+			stopRecording();
 		},
-		onClear: () => finish([]),
-		onReject
+		onReject: (next) => (rejection = next)
 	}));
 
 	function startRecording(item: IncantShortcut) {
-		recording = item.declared;
-		rejection = null;
-		if (item.isChord) sequenceRecorder.startRecording();
-		else recorder.startRecording();
+		// Another row may still be recording; its `onCancel` resets `recording`.
+		recorder.cancelRecording();
+		recording = item;
+		recorder.startRecording();
 	}
 
 	/** Registration `meta.description` of the shortcut a rejected candidate collides with. */
@@ -240,11 +219,10 @@
 		return current?.conflicts?.[0]?.registration.options.meta?.description;
 	}
 
-	// Held keys are canonical-cased (`'Control'`), hotkey tokens are lower-cased.
-	const all_keys = $derived(heldKeyNames().map((key) => key.toLowerCase()));
-
 	const filtered_shortcuts = $derived.by(() => {
-		const pressed = all_keys.filter((key) => !['?', '/', 'space', 'tab'].includes(key));
+		const pressed = heldKeyNames()
+			.map((key) => key.toLowerCase())
+			.filter((key) => !['?', '/', 'space', 'tab'].includes(key));
 		if (pressed.length === 0) return shortcuts.current;
 
 		const codes = heldKeyCodes();
@@ -253,36 +231,30 @@
 		);
 	});
 
-	// Chord progress. `matchedStepCount` only changes when the manager sees a key, and
-	// nothing fires when a partial match times out — so drive the countdown from one
-	// shared rAF, started only while at least one chord is actually mid-match.
+	// The manager drops a chord from `pendingChords()` once it completes or times out; the
+	// clock only animates the ring in between.
 	let now = $state(Date.now());
 
 	$effect(() => {
-		const sequences = incantSequences();
-		if (!needsSequenceProgressClock(sequences, Date.now())) return;
+		if (pendingChords().length === 0) return;
 
 		let frame = requestAnimationFrame(function tick() {
 			now = Date.now();
-			if (needsSequenceProgressClock(sequences, now)) frame = requestAnimationFrame(tick);
+			frame = requestAnimationFrame(tick);
 		});
 
 		return () => cancelAnimationFrame(frame);
 	});
 
-	const chordDisplays = $derived.by(() =>
-		incantSequences()
-			.map((reg) => ({ reg, matched: effectiveSequenceMatchedSteps(reg, now) }))
-			.filter(({ matched }) => matched > 0)
-			.map(({ reg, matched }) => ({
-				id: reg.id,
-				completedSteps: reg.sequence.slice(0, matched),
-				hasMore: matched < reg.sequence.length,
-				progress: Math.max(
-					0,
-					1 - (now - reg.partialMatchLastKeyTime) / (reg.options.timeout ?? SEQUENCE_TIMEOUT_MS)
-				)
-			}))
+	const chordDisplays = $derived(
+		pendingChords().map((reg) => ({
+			id: reg.id,
+			completedSteps: reg.hotkey.slice(0, reg.matchedStepCount),
+			progress: Math.max(
+				0,
+				1 - (now - reg.partialMatchLastKeyTime) / (reg.options.timeout ?? SEQUENCE_TIMEOUT_MS)
+			)
+		}))
 	);
 
 	const POSITION_STYLES: Record<PalettePosition, string> = {
@@ -298,8 +270,8 @@
 	const positionStyles = $derived(POSITION_STYLES[position]);
 </script>
 
-<!-- `?` as a RawHotkey: on every layout, whatever produces `?` (Shift+/ on US,
-     Shift+ß on QWERTZ) matches — the string `'?'` would fail TanStack's shiftKey check. -->
+<!-- An object, because `'Shift+?'` is not a valid hotkey string. The combo is part of the
+     public contract: a saved `rebind('Shift+?', …)` has to keep finding this shortcut. -->
 <Shortcut
 	keys={{ key: '?', shift: true }}
 	description={t.shortcutDescription}
@@ -375,10 +347,10 @@
 							{/if}
 							{#if showRebinding}
 								<Table.Cell class="incant-palette-cell-actions">
-									{#if recording === item.declared}
+									{#if recording?.declared === item.declared}
 										<span class="incant-palette-recording">
 											{#if item.isChord}
-												<Kbds keys={sequenceRecorder.steps} isChord={true} />
+												<Kbds keys={recorder.steps} isChord={true} />
 												{t.rebindLabels.recordingChord}
 											{:else}
 												{t.rebindLabels.recording}
@@ -392,7 +364,7 @@
 														({conflictDescription(rejection)})
 													{/if}
 												{:else}
-													{rejection.message}
+													{t.rebindLabels.unsupported}
 												{/if}
 											</span>
 										{/if}
@@ -417,7 +389,7 @@
 								class="incant-palette-empty-state"
 							>
 								{t.emptyState}
-								<Kbds keys={all_keys} />
+								<Kbds keys={heldKeyNames().map((key) => ({ key }))} />
 
 								.
 							</Table.Cell>
@@ -434,14 +406,12 @@
 		{#each chordDisplays as chord (chord.id)}
 			<div class="incant-chord-display">
 				<Kbds keys={chord.completedSteps} isChord={true} />
-				{#if chord.hasMore}
-					<span class="incant-chord-display-arrow">→</span>
-					<div class="incant-chord-display-next">
-						<div class="incant-chord-display-progress">
-							<CircularProgress progress={chord.progress} />
-						</div>
+				<span class="incant-chord-display-arrow">→</span>
+				<div class="incant-chord-display-next">
+					<div class="incant-chord-display-progress">
+						<CircularProgress progress={chord.progress} />
 					</div>
-				{/if}
+				</div>
 			</div>
 		{/each}
 	</div>
