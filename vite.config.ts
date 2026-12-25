@@ -10,13 +10,7 @@ export default defineConfig({
 		tailwindcss(),
 		sveltekit({
 			preprocess: vitePreprocess(),
-			adapter: adapter({
-				pages: 'build',
-				assets: 'build',
-				fallback: undefined,
-				precompress: false,
-				strict: true
-			}),
+			adapter: adapter(),
 			paths: {
 				// BASE_PATH comes from actions/configure-pages and is either empty or starts with '/'.
 				base: (process.argv.includes('dev') ? '' : (process.env.BASE_PATH ?? '')) as

@@ -38,7 +38,6 @@
 	import {
 		createHotkeyRecorder,
 		type CanonicalModifier,
-		type HotkeyConflictOptions,
 		type RecorderKeyMode,
 		type RecorderRejection
 	} from '@tanstack/svelte-hotkeys';
@@ -161,59 +160,36 @@
 
 	// Rebinding. The recorder can only be created at component init — hence one for the whole
 	// palette, pointed at whichever row is currently recording.
-	let recording = $state.raw<IncantShortcut | null>(null);
-	// Rejection is surfaced while `recording` stays truthy: `detectConflicts` (and any
-	// other rejection reason) leaves the recorder active rather than cancelling it, so the
-	// row keeps listening — the message just needs to be shown alongside it.
-	let rejection = $state<RecorderRejection | null>(null);
-	// The row being recorded, kept until the recorded keys are up again: until then they must
+	// The last recorded row, kept until the recorded keys are up again: until then they must
 	// not filter the table, and the row's button takes the focus back once it is re-created.
-	let settling = $state.raw<string | null>(null);
-
-	function stopRecording() {
-		recording = null;
-		rejection = null;
-	}
-
-	// A row must not conflict with *itself* — recording the combo it already listens for
-	// would otherwise be flagged the moment `detectConflicts` sees its own live
-	// registration. Excluding by declared combo (rather than registration id) survives the
-	// re-registration a successful rebind causes, matching how `rebind`/`isRebound` are
-	// keyed elsewhere in this file.
-	const conflictOptions = $derived<HotkeyConflictOptions | false>(
-		detectConflicts && recording
-			? {
-					includeDisabled: true,
-					exclude: (reg) => reg.options.meta?.declared === recording?.declared
-				}
-			: false
-	);
+	let target = $state.raw<IncantShortcut | null>(null);
+	// Shown while recording: a rejected combo leaves the recorder listening.
+	let rejection = $state<RecorderRejection | null>(null);
+	const taken_by = $derived(rejection?.conflicts?.[0]?.registration.options.meta?.description);
 
 	// Passing a getter (rather than a plain options object) keeps the options reactive:
 	// the adapter re-runs `setOptions` in its own `$effect` whenever the getter's
 	// dependencies change, so the recorder never needs to be recreated for a prop change.
 	const recorder = createHotkeyRecorder(() => ({
 		ignoreInputs: false,
-		maxSteps: recording?.isChord ? Infinity : 1,
+		maxSteps: target?.isChord ? Infinity : 1,
 		recordBy,
-		detectConflicts: conflictOptions,
-		onRecord: (hotkey) => {
-			recording?.rebind(typeof hotkey === 'string' ? [hotkey] : hotkey);
-			stopRecording();
+		// Excluded by declared combo: a row must not conflict with itself, and a rebind
+		// re-registers it under a new id.
+		detectConflicts: detectConflicts && {
+			includeDisabled: true,
+			exclude: (reg) => reg.options.meta?.declared === target?.declared
 		},
-		onCancel: stopRecording,
-		onClear: () => {
-			recording?.rebind([]);
-			stopRecording();
-		},
+		onRecord: (hotkey) => target?.rebind(typeof hotkey === 'string' ? [hotkey] : hotkey),
+		onClear: () => target?.rebind([]),
 		onReject: (next) => (rejection = next)
 	}));
 
 	function startRecording(item: IncantShortcut) {
-		// Another row may still be recording; its `onCancel` resets `recording`.
+		// The recorder ignores a start while another row is still recording.
 		recorder.cancelRecording();
-		recording = item;
-		settling = item.declared;
+		target = item;
+		rejection = null;
 		recorder.startRecording();
 	}
 
@@ -224,13 +200,8 @@
 	});
 
 	$effect(() => {
-		if (!recording && heldKeyNames().length === 0) settling = null;
+		if (target && !recorder.isRecording && heldKeyNames().length === 0) target = null;
 	});
-
-	/** Registration `meta.description` of the shortcut a rejected candidate collides with. */
-	function conflictDescription(current: RecorderRejection | null): string | undefined {
-		return current?.conflicts?.[0]?.registration.options.meta?.description;
-	}
 
 	// Keys that open, close or operate the dialog never filter it: removing the row of the
 	// focused button would drop the focus before the key reaches that button.
@@ -244,7 +215,7 @@
 		const pressed = heldKeyNames()
 			.map((key) => key.toLowerCase())
 			.filter((key) => !OPERATING_KEYS.includes(key));
-		if (pressed.length === 0 || pressed.includes('tab') || settling) return all;
+		if (pressed.length === 0 || pressed.includes('tab') || target) return all;
 
 		const codes = heldKeyCodes();
 		const matching = all.filter(
@@ -377,7 +348,7 @@
 							{/if}
 							{#if showRebinding}
 								<Table.Cell class="incant-palette-cell-actions">
-									{#if recording?.declared === item.declared}
+									{#if recorder.isRecording && target?.declared === item.declared}
 										<span class="incant-palette-recording" role="status">
 											{#if item.isChord}
 												<Kbds keys={recorder.steps} isChord={true} />
@@ -390,9 +361,7 @@
 											<span class="incant-palette-rebind-conflict" role="alert">
 												{#if rejection.reason === 'conflict'}
 													{t.rebindLabels.conflict}
-													{#if conflictDescription(rejection)}
-														({conflictDescription(rejection)})
-													{/if}
+													{#if taken_by}({taken_by}){/if}
 												{:else}
 													{t.rebindLabels.unsupported}
 												{/if}
@@ -406,7 +375,7 @@
 											aria-label={t.rebindLabels.start}
 											tabindex="0"
 											{@attach (button) => {
-												if (settling === item.declared) button.focus();
+												if (target?.declared === item.declared) button.focus();
 											}}
 										>
 											<Pencil class="incant-palette-toggle-icon" />

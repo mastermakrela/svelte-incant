@@ -36,14 +36,8 @@ export type SequenceSpec = string;
 export type SequenceInput = HotkeySequence | SequenceSpec;
 
 /**
- * A physical-code binding (`code` set, `key` undefined) has no
- * logical character of its own, so this is a display/decomposition fallback only — it feeds
- * the `action(keys)` callback token array (see `toHotkeyTokens`), not held-key matching.
- * `KeyS`/`Digit1`-style codes are stripped to their trailing character (`s`/`1`), matching
- * the common QWERTY case; anything else (`Comma`, `BracketLeft`, …) falls back to the
- * lower-cased code itself. This never claims to reflect the active layout: for held-key
- * matching against a physical binding, {@link isStepHeld} uses `getHeldKeyCodesMap()`
- * instead, which compares physical codes directly and is layout-aware.
+ * Readable token of a physical-code binding for the `action(keys)` callback: `KeyS` → `s`,
+ * `Digit1` → `1`, `Comma` → `comma`. A guess from the code's name, not from the active layout.
  */
 function codeToToken(code: string): string {
 	if (/^Key[A-Z]$/.test(code)) return code.slice(3).toLowerCase();
@@ -66,12 +60,8 @@ export function toSequence(steps: SequenceInput): HotkeySequence {
 }
 
 /**
- * Whether `step` is currently held, given the palette's held-key snapshot. Modifiers are
- * always logical (`heldKeyNames()` reports canonical names like `'Control'`), so they're
- * matched by lower-cased name regardless of the step's binding kind. The main key follows
- * suit for a logical (`key`) binding, but a physical (`code`) binding instead compares
- * against the physical codes of currently held keys (`getHeldKeyCodesMap()` from
- * `@tanstack/svelte-hotkeys`) — layout-aware, unlike {@link codeToToken}'s guess.
+ * Whether any part of `step` is held. A physical-code key is compared by code, because its
+ * character depends on the layout; {@link codeToToken} would only guess it.
  */
 export function isStepHeld(
 	step: HotkeyChord,

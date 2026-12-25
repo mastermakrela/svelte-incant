@@ -27,7 +27,7 @@ describe('Shortcut Spec Functionality', () => {
 			expect(toHotkeyTokens('Control+Space')).toStrictEqual(['control', 'space']);
 		});
 
-		// 0.9.0: ParsedHotkey is a union of a logical `key` binding and a physical `code`
+		// ParsedHotkey is a union of a logical `key` binding and a physical `code`
 		// binding (no `key`). A code-only combo, e.g. from a `recordBy="code"` rebind, must
 		// still tokenize instead of throwing on the missing `key` — otherwise it would
 		// silently vanish from hold-to-reveal filtering (`filtered_shortcuts` in palette.svelte).
@@ -47,7 +47,7 @@ describe('Shortcut Spec Functionality', () => {
 	describe('isStepHeld', () => {
 		it('matches a logical binding when either the modifier or the key is held', () => {
 			// Palette filtering is a permissive "any token" match (holding just `Control`
-			// surfaces every `Control+*` shortcut) — same OR semantics as before this swap.
+			// surfaces every `Control+*` shortcut).
 			expect(isStepHeld('Control+S', ['control', 's'], {})).toBe(true);
 			expect(isStepHeld('Control+S', ['control'], {})).toBe(true);
 			expect(isStepHeld('Control+S', ['s'], {})).toBe(true);

@@ -7,15 +7,12 @@ import Fixture from './shortcut-fixture.svelte';
 
 /**
  * `filtered_shortcuts` in palette.svelte — the hold-to-reveal filter that narrows the
- * palette's rows to whichever ones contain a currently held key. Covers the
- * `getHeldKeyCodesMap()` swap: a physical-code step (`[Comma]`, from a `recordBy: 'code'`
- * rebind, or declared directly) has no single logical character, so matching it correctly
- * requires comparing physical codes instead of guessing one from the code string — see
- * `isStepHeld` in hotkey-utils.ts.
+ * palette's rows to whichever ones contain a currently held key. A physical-code step
+ * (`[Comma]`, from a `recordBy: 'code'` rebind, or declared directly) has no single logical
+ * character, so it has to be matched by code — see `isStepHeld` in hotkey-utils.ts.
  *
  * A synthetic `keydown` with no matching `keyup` leaks into TanStack's key-state tracker
- * across tests (it only clears on `window` blur) — every test dispatches a `blur` at the
- * end, and assertions that depend on the key still being held run *before* that.
+ * across tests (it only clears on `window` blur) — `afterEach` dispatches one.
  */
 
 afterEach(() => {
@@ -46,8 +43,6 @@ describe('held-key filtering', () => {
 			.element(palette.getByRole('row', { name: /Open shortcut palette/ }))
 			.not.toBeInTheDocument();
 		await expect.element(palette.getByRole('row', { name: /Comma fixture/ })).toBeInTheDocument();
-
-		window.dispatchEvent(new Event('blur'));
 	});
 
 	it('filters a physical-code shortcut out once an unrelated key is held', async () => {
@@ -60,8 +55,6 @@ describe('held-key filtering', () => {
 		await expect
 			.element(palette.getByRole('row', { name: /Comma fixture/ }))
 			.not.toBeInTheDocument();
-
-		window.dispatchEvent(new Event('blur'));
 	});
 });
 

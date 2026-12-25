@@ -22,6 +22,16 @@ import Fixture from './shortcut-fixture.svelte';
  * *declared* combo, which is what makes them outlive a re-registration.
  */
 
+async function startRecording(palette: Awaited<ReturnType<typeof render<typeof Palette>>>) {
+	// Every Palette also registers its own `?` shortcut, which gets a rebind button too —
+	// scope to the Fixture's row so the query stays unambiguous.
+	const fixtureRow = palette.getByRole('row', { name: /Fixture/ });
+	const recordButton = fixtureRow.getByLabelText('Record a new key combination');
+	await expect.element(recordButton).toBeInTheDocument();
+	await recordButton.click();
+	return fixtureRow;
+}
+
 /**
  * Releases the key again: a `keydown` with no `keyup` leaks into `heldKeyNames()` across
  * tests, and the palette then filters the row under test out of the table. (A window `blur`
@@ -182,23 +192,12 @@ describe('rebind recorder', () => {
 
 	afterEach(() => {
 		rebind('Control+J', []);
-		if (!isEnabled('Control+J')) toggleEnabled('Control+J');
 		paletteState.open = false;
 	});
 
-	async function startRecording() {
-		// Every Palette also registers its own `?` shortcut, which gets a rebind button too —
-		// scope to the Fixture's row so the query stays unambiguous.
-		const fixtureRow = palette.getByRole('row', { name: /Fixture/ });
-		const recordButton = fixtureRow.getByLabelText('Record a new key combination');
-		await expect.element(recordButton).toBeInTheDocument();
-		await recordButton.click();
-		return fixtureRow;
-	}
-
 	it('records the logical key by default', async () => {
 		await mountPalette();
-		await startRecording();
+		await startRecording(palette);
 		press('S', 'KeyS', { shiftKey: true });
 
 		await vi.waitFor(() => expect(effectiveHotkey('Control+J')).toBe('Shift+S'));
@@ -206,7 +205,7 @@ describe('rebind recorder', () => {
 
 	it('records the physical code when recordBy is "code"', async () => {
 		await mountPalette('code');
-		await startRecording();
+		await startRecording(palette);
 		press('S', 'KeyS', { shiftKey: true });
 
 		await vi.waitFor(() => expect(effectiveHotkey('Control+J')).toBe('Shift+[KeyS]'));
@@ -215,14 +214,14 @@ describe('rebind recorder', () => {
 	it('restores the declared default on clear, via onClear rather than an empty onRecord', async () => {
 		rebind('Control+J', ['Shift+P']);
 		await mountPalette();
-		const fixtureRow = await startRecording();
+		const fixtureRow = await startRecording(palette);
 
 		// Backspace with no modifiers is the recorder's clear gesture.
 		press('Backspace', 'Backspace');
 
 		await vi.waitFor(() => expect(effectiveHotkey('Control+J')).toBe('Control+J'));
 		expect(isRebound('Control+J')).toBe(false);
-		// `recording` isn't left dangling: the row is back to showing the record button,
+		// The recorder isn't left running: the row is back to showing the record button,
 		// not stuck on the "recording…" label.
 		await expect
 			.element(fixtureRow.getByLabelText('Record a new key combination'))
@@ -231,7 +230,7 @@ describe('rebind recorder', () => {
 
 	it('stops recording when the palette closes, so the next key is not swallowed', async () => {
 		await mountPalette();
-		const fixtureRow = await startRecording();
+		const fixtureRow = await startRecording(palette);
 		await expect.element(fixtureRow.getByText(/Press keys/)).toBeInTheDocument();
 
 		paletteState.open = false;
@@ -254,8 +253,8 @@ describe('rebind recorder', () => {
  * is named "Other fixture" instead.
  */
 describe('rebind conflict detection', () => {
-	async function mountPaletteWithTwoFixtures() {
-		const palette = await render(Palette, { showRebinding: true });
+	async function mountPaletteWithTwoFixtures(detectConflicts?: boolean) {
+		const palette = await render(Palette, { showRebinding: true, detectConflicts });
 		render(Fixture, { keys: 'Control+J', description: 'Fixture' });
 		render(Fixture, { keys: 'Shift+M', description: 'Other fixture' });
 		paletteState.open = true;
@@ -265,17 +264,11 @@ describe('rebind conflict detection', () => {
 	afterEach(() => {
 		rebind('Control+J', []);
 		rebind('Shift+M', []);
-		if (!isEnabled('Control+J')) toggleEnabled('Control+J');
-		if (!isEnabled('Shift+M')) toggleEnabled('Shift+M');
 		paletteState.open = false;
 	});
 
 	it('rejects recording onto a combo already taken by another shortcut, and keeps the old binding', async () => {
-		const palette = await mountPaletteWithTwoFixtures();
-		const fixtureRow = palette.getByRole('row', { name: /Fixture/ });
-		const recordButton = fixtureRow.getByLabelText('Record a new key combination');
-		await expect.element(recordButton).toBeInTheDocument();
-		await recordButton.click();
+		const fixtureRow = await startRecording(await mountPaletteWithTwoFixtures());
 
 		// Shift+M is already registered by the other fixture.
 		press('M', 'KeyM', { shiftKey: true });
@@ -295,11 +288,7 @@ describe('rebind conflict detection', () => {
 
 	it('does not treat re-recording a row’s own current combo as a conflict with itself', async () => {
 		rebind('Control+J', ['Shift+P']);
-		const palette = await mountPaletteWithTwoFixtures();
-		const fixtureRow = palette.getByRole('row', { name: /Fixture/ });
-		const recordButton = fixtureRow.getByLabelText('Record a new key combination');
-		await expect.element(recordButton).toBeInTheDocument();
-		await recordButton.click();
+		const fixtureRow = await startRecording(await mountPaletteWithTwoFixtures());
 
 		// Same combo the row is already listening for — must not be rejected as a
 		// self-conflict against its own live registration. `effectiveHotkey` staying
@@ -308,21 +297,15 @@ describe('rebind conflict detection', () => {
 		// what discriminates acceptance from a silent rejection here.
 		press('P', 'KeyP', { shiftKey: true });
 
-		await expect.element(recordButton).toBeInTheDocument();
+		await expect
+			.element(fixtureRow.getByLabelText('Record a new key combination'))
+			.toBeInTheDocument();
 		expect(fixtureRow.getByText(/Already used by another shortcut/).query()).toBeNull();
 		expect(effectiveHotkey('Control+J')).toBe('Shift+P');
 	});
 
 	it('allows the conflict when detectConflicts is disabled', async () => {
-		const palette = await render(Palette, { showRebinding: true, detectConflicts: false });
-		render(Fixture, { keys: 'Control+J', description: 'Fixture' });
-		render(Fixture, { keys: 'Shift+M', description: 'Other fixture' });
-		paletteState.open = true;
-
-		const fixtureRow = palette.getByRole('row', { name: /Fixture/ });
-		const recordButton = fixtureRow.getByLabelText('Record a new key combination');
-		await expect.element(recordButton).toBeInTheDocument();
-		await recordButton.click();
+		await startRecording(await mountPaletteWithTwoFixtures(false));
 
 		press('M', 'KeyM', { shiftKey: true });
 

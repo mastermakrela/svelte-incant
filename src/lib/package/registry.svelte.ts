@@ -246,12 +246,7 @@ export function heldKeyNames(): string[] {
 	return heldKeys.keys;
 }
 
-/**
- * Physical `event.code` of every currently held key, keyed by its held (logical) name.
- * Layout-aware: unlike guessing a code's character from its name, this reflects what the
- * active layout actually produces. Used to match a physical-code binding (`[Comma]`, …)
- * against what's held — see `isStepHeld` in `hotkey-utils.ts`.
- */
+/** Physical `event.code` of every held key, keyed by its held (logical) name. */
 export function heldKeyCodes(): Record<string, string> {
 	return heldKeyCodesMap.codes;
 }
