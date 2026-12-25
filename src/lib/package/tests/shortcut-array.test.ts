@@ -1,11 +1,6 @@
 import { normalizeHotkey } from '@tanstack/svelte-hotkeys';
 import { describe, expect, it } from 'vitest';
-import {
-	parseSequence,
-	toHotkeyTokens,
-	toSequence,
-	toSequenceStepTokens
-} from '../hotkey-utils.js';
+import { isStepHeld, toHotkeyTokens, toSequence } from '../hotkey-utils.js';
 
 describe('Shortcut Spec Functionality', () => {
 	describe('normalizeHotkey', () => {
@@ -15,7 +10,7 @@ describe('Shortcut Spec Functionality', () => {
 		});
 
 		it('collapses the platform-native modifier to Mod', () => {
-			// 0.8.0 normalizes to the platform-adaptive `Mod` token, so a normalized
+			// TanStack normalizes to the platform-adaptive `Mod` token, so a normalized
 			// hotkey is platform-dependent and must never be persisted.
 			expect(normalizeHotkey('Shift+Meta+K', 'mac')).toBe('Mod+Shift+K');
 			expect(normalizeHotkey('Control+S', 'windows')).toBe('Mod+S');
@@ -31,18 +26,44 @@ describe('Shortcut Spec Functionality', () => {
 		it('names the space key so it can be matched against held keys', () => {
 			expect(toHotkeyTokens('Control+Space')).toStrictEqual(['control', 'space']);
 		});
-	});
 
-	describe('parseSequence', () => {
-		it('normalizes sequence steps', () => {
-			expect(parseSequence('control+s meta+shift+k')).toStrictEqual([
-				normalizeHotkey('Control+S'),
-				normalizeHotkey('Shift+Meta+K')
-			]);
+		// ParsedHotkey is a union of a logical `key` binding and a physical `code`
+		// binding (no `key`). A code-only combo, e.g. from a `recordBy="code"` rebind, must
+		// still tokenize instead of throwing on the missing `key` — otherwise it would
+		// silently vanish from hold-to-reveal filtering (`filtered_shortcuts` in palette.svelte).
+		it('tokenizes a physical-code binding by stripping the Key/Digit prefix', () => {
+			expect(toHotkeyTokens('Control+[KeyS]')).toStrictEqual(['control', 's']);
+			expect(toHotkeyTokens('Control+[Digit1]')).toStrictEqual(['1', 'control']);
 		});
 
-		it('rejects empty sequences', () => {
-			expect(() => parseSequence('')).toThrow(/sequence spec cannot be empty/);
+		it('falls back to the lower-cased code for a code with no known label', () => {
+			// `Comma`/`BracketLeft`-style codes have no single-character display form, so this
+			// is just a readable token for the `action(keys)` callback — it is not layout-aware
+			// and is not what held-key matching uses (see `isStepHeld` below).
+			expect(toHotkeyTokens('Control+[Comma]')).toStrictEqual(['comma', 'control']);
+		});
+	});
+
+	describe('isStepHeld', () => {
+		it('matches a logical binding when either the modifier or the key is held', () => {
+			// Palette filtering is a permissive "any token" match (holding just `Control`
+			// surfaces every `Control+*` shortcut).
+			expect(isStepHeld('Control+S', ['control', 's'], {})).toBe(true);
+			expect(isStepHeld('Control+S', ['control'], {})).toBe(true);
+			expect(isStepHeld('Control+S', ['s'], {})).toBe(true);
+			expect(isStepHeld('Control+S', ['x'], {})).toBe(false);
+		});
+
+		it('matches a physical-code main key by the held key’s code, not a guessed token', () => {
+			// The declared step is `[Comma]`; nothing in `pressedKeyNames` (logical key names)
+			// can ever equal `'comma'` on a non-US layout — only `heldCodes` can confirm this.
+			// No modifier held here, so this exercises the code path, not the modifier OR.
+			expect(isStepHeld('[Comma]', [], { ',': 'Comma' })).toBe(true);
+			expect(isStepHeld('[Comma]', [], { m: 'KeyM' })).toBe(false);
+		});
+
+		it('still matches a physical-code binding via its modifier alone', () => {
+			expect(isStepHeld('Shift+[Comma]', ['shift'], {})).toBe(true);
 		});
 	});
 
@@ -58,13 +79,6 @@ describe('Shortcut Spec Functionality', () => {
 		it('treats blank steps as no chord instead of throwing', () => {
 			expect(toSequence('')).toStrictEqual([]);
 			expect(toSequence([])).toStrictEqual([]);
-		});
-	});
-
-	describe('toSequenceStepTokens', () => {
-		it('tokenizes every step of a chord', () => {
-			expect(toSequenceStepTokens('Control+K B')).toStrictEqual([['control', 'k'], ['b']]);
-			expect(toSequenceStepTokens(['Control+K', 'B'])).toStrictEqual([['control', 'k'], ['b']]);
 		});
 	});
 });

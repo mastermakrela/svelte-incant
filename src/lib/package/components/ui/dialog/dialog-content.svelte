@@ -47,11 +47,13 @@
 		z-index: var(--incant-z-index-dialog, 50);
 		transform: translate(-50%, -50%);
 		width: calc(100% - 2rem);
-		max-width: fit-content;
+		max-height: calc(100dvh - 2rem);
+		overflow-y: auto;
 		display: grid;
 		gap: var(--incant-spacing-4, 1rem);
 		padding: var(--incant-spacing-6, 1.5rem);
 		background-color: var(--incant-colors-background, hsl(0 0% 100%));
+		color: var(--incant-colors-foreground, hsl(240 10% 3.9%));
 		border: 1px solid var(--incant-colors-border, hsl(240 5.9% 90%));
 		border-radius: var(--incant-radius-lg, 0.5rem);
 		box-shadow: var(--incant-shadow-lg, 0 10px 15px -3px rgba(0, 0, 0, 0.1));

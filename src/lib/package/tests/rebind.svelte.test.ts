@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render } from 'vitest-browser-svelte';
+import Palette from '../palette.svelte';
 import {
 	SEQUENCE_TIMEOUT_MS,
 	effectiveHotkey,
@@ -8,17 +9,39 @@ import {
 	incantConfig,
 	isEnabled,
 	isRebound,
+	paletteState,
 	rebind,
 	sequenceOptions,
 	shortcuts,
 	toggleEnabled
-} from '../palette.svelte.js';
+} from '../registry.svelte.js';
 import Fixture from './shortcut-fixture.svelte';
 
 /**
  * Rebinding, app-wide defaults and text-derived keys. Rebinds are keyed by the
  * *declared* combo, which is what makes them outlive a re-registration.
  */
+
+async function startRecording(palette: Awaited<ReturnType<typeof render<typeof Palette>>>) {
+	// Every Palette also registers its own `?` shortcut, which gets a rebind button too —
+	// scope to the Fixture's row so the query stays unambiguous.
+	const fixtureRow = palette.getByRole('row', { name: /Fixture/ });
+	const recordButton = fixtureRow.getByLabelText('Record a new key combination');
+	await expect.element(recordButton).toBeInTheDocument();
+	await recordButton.click();
+	return fixtureRow;
+}
+
+/**
+ * Releases the key again: a `keydown` with no `keyup` leaks into `heldKeyNames()` across
+ * tests, and the palette then filters the row under test out of the table. (A window `blur`
+ * would clear it too, but it also cancels a running recording.)
+ */
+function press(key: string, code: string, modifiers: Partial<KeyboardEventInit> = {}) {
+	for (const type of ['keydown', 'keyup']) {
+		document.dispatchEvent(new KeyboardEvent(type, { key, code, bubbles: true, ...modifiers }));
+	}
+}
 
 function row(declared: string) {
 	return shortcuts.current.find((item) => item.declared === declared);
@@ -76,11 +99,11 @@ describe('rebinding', () => {
 	});
 
 	it('survives the shortcut unmounting and remounting', async () => {
-		const first = render(Fixture, { keys: 'Control+Y' });
+		const first = await render(Fixture, { keys: 'Control+Y' });
 		row('Control+Y')?.rebind(['Shift+P']);
 		await vi.waitFor(() => expect(row('Control+Y')?.steps).toStrictEqual(['Shift+P']));
 
-		first.unmount();
+		await first.unmount();
 		await vi.waitFor(() => expect(row('Control+Y')).toBeUndefined());
 
 		render(Fixture, { keys: 'Control+Y' });
@@ -142,5 +165,150 @@ describe('keys derived from element text', () => {
 		expect(shortcuts.current.filter((item) => item.description === 'Fixture')).toStrictEqual([]);
 
 		warn.mockRestore();
+	});
+});
+
+/**
+ * `createHotkeyRecorder` itself — exercised through the rendered `Palette`, unlike the suite
+ * above which only drives the storage layer (`rebind()`/`effectiveHotkey()`) directly.
+ *
+ * `Palette` and `Fixture` are (re)rendered fresh in each test (`vitest-browser-svelte`
+ * registers its own `afterEach(cleanup)`, so components mounted in `beforeAll` are gone by
+ * the time a test body runs — per-test mounting, matching the rest of this file, is what
+ * actually works). A unique declared combo (`Control+J`, unused elsewhere in this file)
+ * keeps the palette to a single relevant row. A `Shift`-only modifier is used when
+ * recording (rather than `Control`) because `Control` without `Meta` collapses to the
+ * platform-adaptive `Mod` token on non-mac platforms, which would make the recorded
+ * string test-runner-dependent.
+ */
+describe('rebind recorder', () => {
+	let palette: Awaited<ReturnType<typeof render<typeof Palette>>>;
+
+	async function mountPalette(recordBy?: 'auto' | 'key' | 'code') {
+		palette = await render(Palette, { showRebinding: true, ...(recordBy && { recordBy }) });
+		render(Fixture, { keys: 'Control+J' });
+		paletteState.open = true;
+	}
+
+	afterEach(() => {
+		rebind('Control+J', []);
+		paletteState.open = false;
+	});
+
+	it('records the logical key by default', async () => {
+		await mountPalette();
+		await startRecording(palette);
+		press('S', 'KeyS', { shiftKey: true });
+
+		await vi.waitFor(() => expect(effectiveHotkey('Control+J')).toBe('Shift+S'));
+	});
+
+	it('records the physical code when recordBy is "code"', async () => {
+		await mountPalette('code');
+		await startRecording(palette);
+		press('S', 'KeyS', { shiftKey: true });
+
+		await vi.waitFor(() => expect(effectiveHotkey('Control+J')).toBe('Shift+[KeyS]'));
+	});
+
+	it('restores the declared default on clear, via onClear rather than an empty onRecord', async () => {
+		rebind('Control+J', ['Shift+P']);
+		await mountPalette();
+		const fixtureRow = await startRecording(palette);
+
+		// Backspace with no modifiers is the recorder's clear gesture.
+		press('Backspace', 'Backspace');
+
+		await vi.waitFor(() => expect(effectiveHotkey('Control+J')).toBe('Control+J'));
+		expect(isRebound('Control+J')).toBe(false);
+		// The recorder isn't left running: the row is back to showing the record button,
+		// not stuck on the "recording…" label.
+		await expect
+			.element(fixtureRow.getByLabelText('Record a new key combination'))
+			.toBeInTheDocument();
+	});
+
+	it('stops recording when the palette closes, so the next key is not swallowed', async () => {
+		await mountPalette();
+		const fixtureRow = await startRecording(palette);
+		await expect.element(fixtureRow.getByText(/Press keys/)).toBeInTheDocument();
+
+		paletteState.open = false;
+		await vi.waitFor(() => expect(document.querySelector('.incant-dialog-content')).toBeNull());
+
+		const event = new KeyboardEvent('keydown', { key: 'x', code: 'KeyX', cancelable: true });
+		document.dispatchEvent(event);
+		window.dispatchEvent(new Event('blur'));
+
+		expect(event.defaultPrevented).toBe(false);
+		expect(isRebound('Control+J')).toBe(false);
+	});
+});
+
+/**
+ * `detectConflicts` (default `true`), wired through TanStack's `findHotkeyConflicts` via
+ * the recorder's own `detectConflicts`/`onReject`. A second, distinctly-described fixture
+ * (`Shift+M`) provides something to collide with — two rows both named "Fixture" would make
+ * `getByRole('row', { name: /Fixture/ })` ambiguous (see the comment above), so this fixture
+ * is named "Other fixture" instead.
+ */
+describe('rebind conflict detection', () => {
+	async function mountPaletteWithTwoFixtures(detectConflicts?: boolean) {
+		const palette = await render(Palette, { showRebinding: true, detectConflicts });
+		render(Fixture, { keys: 'Control+J', description: 'Fixture' });
+		render(Fixture, { keys: 'Shift+M', description: 'Other fixture' });
+		paletteState.open = true;
+		return palette;
+	}
+
+	afterEach(() => {
+		rebind('Control+J', []);
+		rebind('Shift+M', []);
+		paletteState.open = false;
+	});
+
+	it('rejects recording onto a combo already taken by another shortcut, and keeps the old binding', async () => {
+		const fixtureRow = await startRecording(await mountPaletteWithTwoFixtures());
+
+		// Shift+M is already registered by the other fixture.
+		press('M', 'KeyM', { shiftKey: true });
+
+		// Rejected candidates leave the recorder active (TanStack's own guarantee) — the
+		// old binding is untouched and the row is still recording, now with a message.
+		expect(effectiveHotkey('Control+J')).toBe('Control+J');
+		await expect
+			.element(fixtureRow.getByText(/Already used by another shortcut/))
+			.toBeInTheDocument();
+		await expect.element(fixtureRow.getByText(/Other fixture/)).toBeInTheDocument();
+
+		// A non-conflicting combo pressed afterwards still records normally.
+		press('S', 'KeyS', { shiftKey: true });
+		await vi.waitFor(() => expect(effectiveHotkey('Control+J')).toBe('Shift+S'));
+	});
+
+	it('does not treat re-recording a row’s own current combo as a conflict with itself', async () => {
+		rebind('Control+J', ['Shift+P']);
+		const fixtureRow = await startRecording(await mountPaletteWithTwoFixtures());
+
+		// Same combo the row is already listening for — must not be rejected as a
+		// self-conflict against its own live registration. `effectiveHotkey` staying
+		// 'Shift+P' is true either way (rejection also leaves the old binding in place), so
+		// the recording actually *finishing* — recorder back to idle, no conflict text — is
+		// what discriminates acceptance from a silent rejection here.
+		press('P', 'KeyP', { shiftKey: true });
+
+		await expect
+			.element(fixtureRow.getByLabelText('Record a new key combination'))
+			.toBeInTheDocument();
+		expect(fixtureRow.getByText(/Already used by another shortcut/).query()).toBeNull();
+		expect(effectiveHotkey('Control+J')).toBe('Shift+P');
+	});
+
+	it('allows the conflict when detectConflicts is disabled', async () => {
+		await startRecording(await mountPaletteWithTwoFixtures(false));
+
+		press('M', 'KeyM', { shiftKey: true });
+
+		await vi.waitFor(() => expect(effectiveHotkey('Control+J')).toBe('Shift+M'));
 	});
 });

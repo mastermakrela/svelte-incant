@@ -4,20 +4,24 @@ A keyboard shortcut management library for Svelte 5.
 
 ## Installation
 
-Install the package:
+Install the package together with its peer dependencies:
 
 ```bash
-bun add svelte-incant
+bun add svelte-incant bits-ui @tanstack/hotkeys @tanstack/svelte-hotkeys
 ```
 
-Peer dependencies (`svelte`, `bits-ui`, `@tanstack/hotkeys`, `@tanstack/svelte-hotkeys`) will be
-installed automatically.
+Your package manager may add missing peers by itself, but list them in your own `package.json`
+anyway: Vite only compiles the Svelte libraries it finds there, so server-side rendering and
+prerendering fail without it.
 
 Incant uses [TanStack Hotkeys](https://tanstack.com/hotkeys) as its matching engine. Both TanStack
 packages are peer dependencies so that your app and incant share **one** hotkey registry — every
 manager is a module-level singleton, so a duplicate install would split registrations in two.
 Shortcuts you register directly with TanStack Hotkeys live in that same registry (so conflict
 warnings cover both), but the palette lists only the shortcuts registered through incant.
+
+Both packages have to be on version 1. TanStack Hotkeys 0.x has a different API and does not work
+with this version of incant.
 
 Requires Svelte `^5.42.0` (the TanStack Svelte adapter uses `createContext`).
 
@@ -59,8 +63,8 @@ The `action` callback receives the matched key combo (`string[]`), which is help
 
 ### Hotkey syntax
 
-Hotkeys use TanStack's plus notation (`Control+Shift+K`), and `keys` is typed as TanStack's
-`RegisterableHotkey`, so your editor autocompletes every valid combination and a typo is a
+Hotkeys use TanStack's plus notation (`Control+Shift+K`), and `keys` takes a checked hotkey string
+(or an object, see below), so your editor autocompletes every valid combination and a typo is a
 **compile error** rather than a shortcut that silently never fires:
 
 ```svelte
@@ -68,7 +72,9 @@ Hotkeys use TanStack's plus notation (`Control+Shift+K`), and `keys` is typed as
 <!-- <Shortcut keys="Comtrol+S" … />  ← Type error -->
 ```
 
-Use `Mod` for the platform-adaptive modifier (Command on macOS, Control elsewhere).
+Use `Mod` for the platform-adaptive modifier (Command on macOS, Control elsewhere). Key names are
+case-sensitive (`Escape`, `ArrowUp`), and a symbol typed with Shift is written as an object:
+`{ key: '?', shift: true }`.
 
 If a hotkey is only known at runtime — read from user settings, a config file, a server response —
 the string type can't check it. Pass a `RawHotkey` object instead; it is TanStack's escape hatch
@@ -164,6 +170,9 @@ The `Palette` component accepts several props for customization:
 - `deriveModifier`: `'Control'` (default), `'Alt'`, `'Shift'`, `'Meta'` or `null`. Modifier prefixed to keys derived from element text when `shortcut()` is called with no `keys`. `null` derives bare keys.
 - `sequenceTimeout`: Number, milliseconds (default `1500`). App-wide default for how long a chord waits for its next step.
 - `preventDefault`: Boolean (default `false`). App-wide default for every shortcut and chord. Individual `Shortcut` / `Chord` / `shortcut()` props still win.
+- `recordBy`: `'auto'` (default), `'key'` or `'code'`. What the rebind recorder captures — `'auto'` writes the combo as you would by hand (`Alt+S`), `'key'` records the character the press produced (`Alt+ß` for Option+S on macOS), `'code'` records the physical key (`Alt+[KeyS]`, layout-independent). Only relevant with `showRebinding`.
+- `detectConflicts`: Boolean (default `true`). Reject a recorded combo that's already registered elsewhere in the live registry (including a sequence-prefix conflict) instead of letting both fire — the row stays in recording mode and shows a message. Set `false` to allow it, as incant did up to 0.9.1. Only relevant with `showRebinding`.
+- `texts`: Object overriding any subset of the palette's labels, e.g. `{ dialogTitle: 'Tastenkürzel' }`.
 
 `sequenceTimeout` and `preventDefault` are read by the `Shortcut` and `Chord` components **and** by
 the `shortcut()` attachment, so all three behave identically.
@@ -193,9 +202,13 @@ Three limitations worth knowing:
   rebind('Control+L', []); // clear it, back to the declared default
   ```
 
-- **Rebinding onto a combo that is already taken is allowed, not rejected.** Both shortcuts then
-  fire, and TanStack logs a conflict warning to the console. If you need it to be exclusive,
-  check against `shortcuts.current` before calling `rebind()`.
+- **Rebinding onto a combo that is already taken is rejected by default** (`detectConflicts`,
+  default `true`): the row stays in recording mode, the previous binding is untouched, and the
+  palette shows which shortcut it collides with. Set `detectConflicts={false}` on `<Palette />` to
+  allow it instead — both then fire, and TanStack logs a conflict warning to the console. Either
+  way, this only covers the palette's own recording flow — the exported `rebind()` still applies
+  an override unconditionally; check against `shortcuts.current` yourself before calling it if you
+  need the same guarantee programmatically.
 - Rebinding a chord records a whole sequence, so every step is replaced at once.
 
 ### Keys derived from element text
@@ -283,13 +296,16 @@ The package uses CSS custom properties (CSS variables) for styling. You can over
 
 **Colors:**
 
-- `--incant-colors-background`: Main background color
-- `--incant-colors-foreground`: Main text color
+- `--incant-colors-background`: Dialog background
+- `--incant-colors-foreground`: Dialog text
 - `--incant-colors-primary`: Primary button background
 - `--incant-colors-primary-foreground`: Primary button text
-- `--incant-colors-muted`: Muted background
+- `--incant-colors-accent`: Background of a hovered row button
+- `--incant-colors-accent-foreground`: Icon of a hovered row button
+- `--incant-colors-muted`: Background of a hovered row
 - `--incant-colors-muted-foreground`: Muted text
 - `--incant-colors-border`: Border color
+- `--incant-colors-ring`: Focus outline
 - `--incant-colors-overlay`: Dialog overlay
 - `--incant-kbd-bg`: Keyboard key background
 - `--incant-kbd-color`: Keyboard key text
@@ -319,44 +335,34 @@ The package uses CSS custom properties (CSS variables) for styling. You can over
 - `--incant-shadow-xs`: 0 1px 2px 0 rgba(0, 0, 0, 0.05)
 - `--incant-shadow-lg`: 0 10px 15px -3px rgba(0, 0, 0, 0.1)
 
+**Stacking order:**
+
+- `--incant-z-index-trigger`: 40
+- `--incant-z-index-dialog`: 50
+- `--incant-z-index-overlay`: 50 (the hold-to-reveal key badges)
+- `--incant-z-index-chord-display`: 1000
+
 ## Troubleshooting
 
 ### Peer dependency errors
 
-If you see errors about missing peer dependencies, ensure you have the required packages installed:
+If you see errors about missing peer dependencies, or `Unknown file extension ".svelte"` while
+rendering on the server, ensure you have the required packages installed:
 
 ```bash
 # Check if peer dependencies are installed
-bun list | grep -E "(bits-ui|runed|@lucide/svelte)"
+bun list | grep -E "(bits-ui|@tanstack/(svelte-)?hotkeys)"
 
 # If missing, install them manually
-bun add bits-ui runed @lucide/svelte
+bun add bits-ui @tanstack/hotkeys @tanstack/svelte-hotkeys
 ```
 
 ### Styles are missing
 
-If components appear unstyled:
+The styles ship with the components, so there is no stylesheet to import. If components appear
+unstyled, check that your bundler processes CSS from `.svelte` files in `node_modules`, and that you
+are not overriding the `--incant-*` variables unintentionally.
 
-1. **Check CSS imports**: Make sure you have a CSS file that includes your styles.
-2. **CSS variables**: The package relies on CSS custom properties. Make sure you're not overriding them unintentionally.
-3. **Build your project**: Sometimes you need to restart your development server for changes to take effect.
+## Upgrading
 
----
-
-## Migration from v0.1.x
-
-**v0.2.0 introduced a major change**: The library no longer requires Tailwind CSS and now uses CSS custom properties for styling. This makes the library more lightweight and framework-agnostic.
-
-### What changed:
-
-- **Removed dependency** on Tailwind CSS and shadcn-svelte
-- **Replaced with** CSS custom properties for all styling
-- **Improved compatibility** with any CSS framework or plain CSS
-
-### If you're upgrading from v0.1.x:
-
-1. **No code changes needed** - your components and shortcuts will work the same
-2. **Optional**: If you want to customize appearance, use the CSS variables shown in the [Customization](#customization) section
-3. **Optional**: Remove any Tailwind-specific configurations that were only needed for this library
-
-The API remains identical, so existing code will continue to work without modification.
+Breaking changes are listed per version in the [changelog](https://github.com/mastermakrela/svelte-incant/blob/main/CHANGELOG.md).

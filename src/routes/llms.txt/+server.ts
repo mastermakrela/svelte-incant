@@ -1,3 +1,5 @@
+import { version } from '../../../package.json';
+
 export const prerender = true;
 
 export async function GET() {
@@ -5,7 +7,7 @@ export async function GET() {
 
 ## Package Information
 Name: svelte-incant
-Version: 0.9.0
+Version: ${version}
 Description: A keyboard shortcut management library for Svelte 5
 Repository: https://github.com/mastermakrela/svelte-incant
 Documentation: https://svelte-incant.mastermakrela.com/
@@ -23,7 +25,7 @@ Svelte Incant is a modern keyboard shortcut management library designed specific
 
 ## Installation
 \`\`\`bash
-bun add svelte-incant
+bun add svelte-incant bits-ui @tanstack/hotkeys @tanstack/svelte-hotkeys
 \`\`\`
 
 ## Core Components
@@ -48,6 +50,9 @@ Props:
 - deriveModifier: 'Control' (default) | 'Alt' | 'Shift' | 'Meta' | null - Modifier prefixed to keys derived from element text when shortcut() is called with no keys; null derives bare keys
 - sequenceTimeout: number, ms (default: 1500) - App-wide default for how long a chord waits for its next step
 - preventDefault: boolean (default: false) - App-wide default for every shortcut and chord; per-shortcut props still win
+- recordBy: 'auto' (default) | 'key' | 'code' - What the rebind recorder captures: 'auto' writes the combo as you would by hand (Alt+S), 'key' records the character the press produced (Alt+ß for Option+S on macOS), 'code' records the physical key (layout-independent). Only relevant with showRebinding
+- detectConflicts: boolean (default: true) - Reject a recorded combo already registered elsewhere in the live registry (including a sequence-prefix conflict) instead of letting both fire; the row stays in recording mode and shows which shortcut it collides with. Set false to allow it, as incant did up to 0.9.1. Only relevant with showRebinding
+- texts: object - Overrides any subset of the palette's labels
 
 sequenceTimeout and preventDefault are honoured by the Shortcut and Chord components and by the
 shortcut() attachment alike.
@@ -63,8 +68,11 @@ rebind('Control+L', ['Control+Y']); // apply an override
 rebind('Control+L', []); // clear it
 \`\`\`
 
-Rebinding onto an already-registered combo is allowed, not rejected: both shortcuts fire and
-TanStack logs a conflict warning.
+Rebinding onto an already-registered combo is rejected by default (detectConflicts, default
+true): the row stays in recording mode, the previous binding is untouched, and the palette shows
+which shortcut it collides with. Set detectConflicts={false} on <Palette /> to allow it instead —
+both then fire and TanStack logs a conflict warning. This only covers the palette's own recording
+flow; the exported rebind() still applies an override unconditionally.
 
 ### Keys derived from element text
 Call shortcut() with no keys and the first alphanumeric character of the element's text becomes the
@@ -135,6 +143,8 @@ Usage:
 - \`keys\` on \`Shortcut\`, \`Focus\` and \`shortcut()\` is typed as \`RegisterableHotkey\`
   (\`Hotkey | RawHotkey\`): valid combinations autocomplete and \`keys="Comtrol+S"\` is a type error
 - Use \`Mod\` for the platform-adaptive modifier (Command on macOS, Control elsewhere)
+- Key names are case-sensitive (\`Escape\`, \`ArrowUp\`); a symbol typed with Shift is written as an
+  object: \`{ key: '?', shift: true }\`
 - For hotkeys only known at runtime (user settings, config), pass a \`RawHotkey\` object instead of a
   string — no cast needed:
   \`\`\`svelte
@@ -186,16 +196,19 @@ The library uses CSS custom properties for theming:
 /* Colors */
 --incant-colors-background: hsl(0 0% 100%);
 --incant-colors-foreground: hsl(240 10% 3.9%);
---incant-colors-primary: hsl(240 5.9% 10%);
---incant-colors-primary-foreground: hsl(0 0% 98%);
---incant-colors-muted: hsl(240 4.8% 95.9%);
---incant-colors-muted-foreground: hsl(240 3.8% 46.1%);
---incant-colors-border: hsl(240 5.9% 90%);
+--incant-colors-primary: oklch(0.205 0 0);
+--incant-colors-primary-foreground: oklch(0.985 0 0);
+--incant-colors-ring: oklch(0.708 0 0);
+--incant-colors-accent: oklch(0.97 0 0);
+--incant-colors-accent-foreground: oklch(0.205 0 0);
+--incant-colors-muted: oklch(0.97 0 0);
+--incant-colors-muted-foreground: oklch(0.556 0 0);
+--incant-colors-border: oklch(0.922 0 0);
 --incant-colors-overlay: hsla(0 0% 0% / 0.8);
 
 /* Keyboard styling */
---incant-kbd-bg: #1e293b;
---incant-kbd-color: #e2e8f0;
+--incant-kbd-bg: #f3f4f6;
+--incant-kbd-color: #6b7280;
 
 /* Spacing */
 --incant-spacing-1: 0.25rem;
@@ -246,8 +259,11 @@ element it is attached to.
 ### Peer Dependencies
 - svelte: ^5.42.0
 - bits-ui: ^2.0.0
-- @tanstack/hotkeys: 0.8.0
-- @tanstack/svelte-hotkeys: ^0.10.0
+- @tanstack/hotkeys: ^1.0.0
+- @tanstack/svelte-hotkeys: ^1.0.0
+
+List them in the app's own package.json: Vite only compiles the Svelte libraries it finds there, so
+SSR and prerendering fail with peers that were only installed automatically.
 
 ## Usage Patterns
 
@@ -305,11 +321,7 @@ element it is attached to.
 - CSS custom properties support required for theming
 
 ## License
-MIT License - https://github.com/mastermakrela/svelte-incant/blob/main/LICENSE
-
-## Contributing
-Contributions welcome! Please visit:
-https://github.com/mastermakrela/svelte-incant/blob/main/CONTRIBUTING.md
+MIT
 
 ## Support
 - Issues: https://github.com/mastermakrela/svelte-incant/issues
@@ -318,7 +330,7 @@ https://github.com/mastermakrela/svelte-incant/blob/main/CONTRIBUTING.md
 
 ---
 Generated on: ${new Date().toISOString()}
-Package: svelte-incant v0.9.0
+Package: svelte-incant v${version}
 This file is designed to help LLMs understand and use this package effectively.
 `;
 

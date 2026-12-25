@@ -1,18 +1,18 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { Button } from '$lib/components/ui/button';
-	import { Chord, Focus, Palette, shortcut } from '$lib';
-	import ComboboxExample from '$lib/combobox-example.svelte';
-	import CodeBlock from '$lib/components/CodeBlock.svelte';
-	import Header from '$lib/components/header.svelte';
-	import Kbds from '$lib/package/components/kbds.svelte';
-	import * as Card from '$lib/components/ui/card';
-	import { Input } from '$lib/components/ui/input';
-	import * as Kbd from '$lib/package/components/ui/kbd/index.js';
-	import * as Tabs from '$lib/components/ui/tabs/index.js';
-	import type { PalettePosition } from '$lib/package/palette.svelte';
+	import { Button } from '#lib/components/ui/button/index.js';
+	import { Chord, Focus, Palette, shortcut } from '#lib';
+	import ComboboxExample from '#lib/combobox-example.svelte';
+	import CodeBlock from '#lib/components/CodeBlock.svelte';
+	import Header from '#lib/components/header.svelte';
+	import Kbds from '#lib/package/components/kbds.svelte';
+	import * as Card from '#lib/components/ui/card/index.js';
+	import { Input } from '#lib/components/ui/input/index.js';
+	import * as Kbd from '#lib/package/components/ui/kbd/index.js';
+	import * as Tabs from '#lib/components/ui/tabs/index.js';
+	import type { PalettePosition } from '#lib/package/palette.svelte';
 
-	const installCode = `bun add svelte-incant`;
+	const installCode = `bun add svelte-incant bits-ui @tanstack/hotkeys @tanstack/svelte-hotkeys`;
 
 	const layoutCode =
 		`<script>
@@ -472,39 +472,39 @@
 				<p class="">Available positions:</p>
 				<ul class="flex flex-wrap gap-2 text-xs">
 					<li>
-						<Button variant="ghost" size="sm" onclick={() => (position = 'top-left')}
-							><code>top-left</code></Button
-						>
+						<Button variant="ghost" size="sm" onclick={() => (position = 'top-left')}>
+							<code>top-left</code>
+						</Button>
 					</li>
 					<li>
-						<Button variant="ghost" size="sm" onclick={() => (position = 'top-center')}
-							><code>top-center</code></Button
-						>
+						<Button variant="ghost" size="sm" onclick={() => (position = 'top-center')}>
+							<code>top-center</code>
+						</Button>
 					</li>
 					<li>
-						<Button variant="ghost" size="sm" onclick={() => (position = 'top-right')}
-							><code>top-right</code></Button
-						>
+						<Button variant="ghost" size="sm" onclick={() => (position = 'top-right')}>
+							<code>top-right</code>
+						</Button>
 					</li>
 					<li>
-						<Button variant="ghost" size="sm" onclick={() => (position = 'bottom-left')}
-							><code>bottom-left</code></Button
-						>
+						<Button variant="ghost" size="sm" onclick={() => (position = 'bottom-left')}>
+							<code>bottom-left</code>
+						</Button>
 					</li>
 					<li>
-						<Button variant="ghost" size="sm" onclick={() => (position = 'bottom-center')}
-							><code>bottom-center</code></Button
-						>
+						<Button variant="ghost" size="sm" onclick={() => (position = 'bottom-center')}>
+							<code>bottom-center</code>
+						</Button>
 					</li>
 					<li>
-						<Button variant="ghost" size="sm" onclick={() => (position = 'bottom-right')}
-							><code>bottom-right</code></Button
-						> (default)
+						<Button variant="ghost" size="sm" onclick={() => (position = 'bottom-right')}>
+							<code>bottom-right</code>
+						</Button> (default)
 					</li>
 					<li>
-						<Button variant="ghost" size="sm" onclick={() => (position = 'none')}
-							><code>none</code></Button
-						> (hides the trigger button)
+						<Button variant="ghost" size="sm" onclick={() => (position = 'none')}>
+							<code>none</code>
+						</Button> (hides the trigger button)
 					</li>
 				</ul>
 			</div>
@@ -593,12 +593,14 @@
 
 						<div class="flex flex-wrap items-center justify-center gap-10 py-4" style={outlineCss}>
 							<div
-								class="rounded-lg border px-4 py-2 text-sm"
-								class:incant-revealed={previewOutline}
+								class={[
+									'rounded-lg border px-4 py-2 text-sm',
+									{ 'incant-revealed': previewOutline }
+								]}
 							>
 								rounded-lg
 							</div>
-							<div class="border px-4 py-2 text-sm" class:incant-revealed={previewOutline}>
+							<div class={['border px-4 py-2 text-sm', { 'incant-revealed': previewOutline }]}>
 								square
 							</div>
 						</div>
@@ -616,12 +618,12 @@
 		<!-- Footer -->
 		<footer class="space-y-2 border-t pt-8 text-center text-sm text-muted-foreground">
 			<p>
-				Created by <a href="https://mastermakrela.com" target="_blank" class="hover:underline"
-					>mastermakrela</a
-				>
+				Created by <a href="https://mastermakrela.com" target="_blank" class="hover:underline">
+					mastermakrela
+				</a>
 			</p>
 			<p>
-				<a href={resolve('/llms.txt')} target="_blank" class="hover:underline">llms.txt</a> - LLM-friendly
+				<a href={resolve('llms.txt')} target="_blank" class="hover:underline">llms.txt</a> - LLM-friendly
 				documentation
 			</p>
 		</footer>

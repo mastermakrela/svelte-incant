@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { RegisterableHotkey } from '@tanstack/svelte-hotkeys';
+	import type { RegisterableHotkeyChord } from '@tanstack/svelte-hotkeys';
 	import type { Snippet } from 'svelte';
 	import type { ClassValue } from 'svelte/elements';
 	import { shortcut } from './attachment.svelte.js';
@@ -14,7 +14,7 @@
 		click = true
 	}: {
 		/** A checked hotkey string (`'Mod+Shift+S'`) or a `RawHotkey` object built at runtime. */
-		keys: RegisterableHotkey;
+		keys: RegisterableHotkeyChord;
 		description?: string;
 		element?: HTMLElement;
 		children: Snippet;
@@ -52,7 +52,8 @@
 		keys,
 		description,
 		action: focusChild,
-		click
+		// focusChild clicks the child itself; clicking the wrapper too would fire ancestors' handlers twice.
+		click: false
 	})}
 >
 	{@render children()}
